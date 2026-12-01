@@ -90,7 +90,7 @@ function frasesNaturales(texto) {
 function sinPresentacionRepetida(texto, yaSePresento) {
   const src = String(texto || '').trim();
   if (!src) return src;
-  const AYUDA = /\s*(en qu[eé] (te )?(puedo ayudar(te)?|ayudo|te puedo ayudar)|c[oó]mo te (puedo ayudar|ayudo))[?.!]?/i;
+  const AYUDA = /\s*¿?(en qu[eé] (te )?(puedo ayudar(te)?|ayudo|te puedo ayudar)|c[oó]mo te (puedo ayudar|ayudo))[?.!]?/i;
   let t = src;
   if (yaSePresento) {
     t = t.replace(/^(hola|buenas( noches| tardes)?|buen d[ií]a)?[,!.\s]*soy mat[ií]as(,? (el |tu )?asesor)?( de nodo propiedades)?[.!,]?/i, '');

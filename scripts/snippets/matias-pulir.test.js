@@ -192,3 +192,10 @@ test('"Soy Matías, el asesor" a mitad de charla no deja "El asesor." suelto', (
     '¿Tenés un rango de precio?',
   );
 });
+
+test('primer mensaje con "¿En qué puedo ayudarte?" y después la pregunta', () => {
+  assert.strictEqual(
+    P.sinPresentacionRepetida('Buenas, soy Matías de Nodo Propiedades. ¿En qué puedo ayudarte? Tenés algo pensado de presupuesto?', false),
+    'Buenas, soy Matías de Nodo Propiedades. Tenés algo pensado de presupuesto?',
+  );
+});
