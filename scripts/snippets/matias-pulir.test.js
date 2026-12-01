@@ -181,3 +181,7 @@ test('voseo y Chacras de Coria', () => {
   );
   assert.strictEqual(P.pulirSalidaMatias('Quieres verla?', {}), 'Querés verla?');
 });
+
+test('respeta los párrafos', () => {
+  assert.strictEqual(P.pulirSalidaMatias('Elegí el horario acá: https://x.dev/a\n\nAdrián te confirma por acá.', {}), 'Elegí el horario acá: https://x.dev/a\n\nAdrián te confirma por acá.');
+});

@@ -8,8 +8,9 @@
  *     cliente en cualquier mensaje, buscada entre las zonas del stock (mfZonaEnTextos).
  *  2. "Me gusta la primera, se puede ir a ver el sábado?" → contestaba "Esas son las que
  *     mejor encajan…" en lugar del link de visita: la IA repetía las fichas y la regla de
- *     "no reenviar" pisaba la de la visita. Con visita pedida, no van fichas.
- *  3. Voseo ("prefieres" → "preferís") y "Chacras de Coría" → "Chacras de Coria".
+ *     "no reenviar" pisaba la de la visita. Con visita pedida, no van fichas ni el cierre.
+ *  3. frasesNaturales juntaba los párrafos: el link y "Adrián te confirma" iban pegados.
+ *  4. Voseo ("prefieres" → "preferís") y "Chacras de Coría" → "Chacras de Coria".
  *
  * Uso: node scripts/patch-mvp-15-zona-visita.js [--deploy]   (idempotente)
  */
@@ -30,11 +31,14 @@ const CRIT_NEW =
 
 const VISITA_AT = 'if (propiedadesMostrar.length && mismasFichas(propiedadesMostrar, fichasUltimoTurno(historialJson, textoUsuario))) {';
 const VISITA =
-  "if (typeof forzarHandoffVisita !== 'undefined' && forzarHandoffVisita) propiedadesMostrar = []; // mvp-15: con visita pedida, sin fichas\n";
+  "if (typeof forzarHandoffVisita !== 'undefined' && forzarHandoffVisita) { propiedadesMostrar = []; mensajeCierre = ''; mensajesExtra = []; } // mvp-15: con visita pedida, sin fichas ni cierre\n";
 
 const BOLD = ".replace(/\\*\\*([^*\\n]+)\\*\\*/g, '$1')\n";
 const CORIA_OLD = '  t = frasesNaturales(t);\n  t = acentuarChat(t);\n  return t;\n}';
 const CORIA_NEW = "  t = frasesNaturales(t);\n  t = acentuarChat(t);\n  t = t.replace(/\\bChacras de Cor[ií]a\\b/gi, 'Chacras de Coria');\n  return t;\n}";
+
+const SALTOS_OLD = "    .replace(/\\s{2,}/g, ' ')\n    .trim();\n}";
+const SALTOS_NEW = "    .replace(/[ \\t]{2,}/g, ' ')\n    .replace(/\\n{3,}/g, '\\n\\n')\n    .trim();\n}";
 
 function patch(wf) {
   const ch = [];
@@ -48,6 +52,11 @@ function patch(wf) {
     if (c.includes(CRIT_OLD)) {
       c = c.replace(CRIT_OLD, () => CRIT_NEW);
       ch.push(`${n.name}: fichas con la zona de cualquier mensaje`);
+    }
+    const VIEJA = "if (typeof forzarHandoffVisita !== 'undefined' && forzarHandoffVisita) propiedadesMostrar = []; // mvp-15: con visita pedida, sin fichas\n";
+    if (c.includes(VIEJA)) {
+      c = c.replace(VIEJA, () => VISITA);
+      ch.push(`${n.name}: visita sin cierre`);
     }
     if (c.includes(VISITA_AT) && !c.includes('mvp-15: con visita pedida')) {
       c = c.replace(VISITA_AT, () => VISITA + VISITA_AT);

@@ -77,7 +77,8 @@ function frasesNaturales(texto) {
     .replace(/\bte copa\b/gi, 'te gusta')
     .replace(/\bse corto un toque\b/gi, 'se cortó un momento')
     .replace(/^(lo siento|lamentablemente),?\s+([a-záéíóúñ])/i, (m, _x, c) => c.toUpperCase())
-    .replace(/\s{2,}/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
