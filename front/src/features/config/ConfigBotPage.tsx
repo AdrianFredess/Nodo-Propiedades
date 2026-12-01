@@ -33,30 +33,38 @@ const DEFAULTS: BotConfig = {
   panel_base_url: 'http://localhost:5173',
 };
 
+function formatVersion(id: string): string {
+  // ids del historial: 2026-12-01T13-05-22-123Z.json (hora UTC)
+  const m = id.match(/(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})/);
+  if (!m) return id.replace('.json', '');
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  return `${d.getDate()}/${d.getMonth() + 1} a las ${d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
 function previewText(c: BotConfig): string {
   const tonoLabel =
     c.tono === 'formal'
-      ? 'Formal, frases completas, menos slang.'
+      ? 'Formal: frases completas y trato de usted.'
       : c.tono === 'distendido'
-        ? 'Mas informal, corto, tipo chat.'
-        : 'Profesional cercano (default Matias).';
+        ? 'Distendido: corto y relajado, como un chat entre conocidos.'
+        : 'Profesional y cercano: amable, claro y sin vueltas.';
   const umbralLabel =
     c.umbral_derivacion === 'conservador'
-      ? 'Deriva tarde; tolera mas ambiguedad.'
+      ? 'Te pasa la charla solo cuando hace falta.'
       : c.umbral_derivacion === 'agresivo'
-        ? 'Avisa al vendedor antes ante dudas.'
-        : 'Equilibrio normal A/B/C.';
+        ? 'Ante la menor duda, te avisa a vos.'
+        : 'Te pasa los clientes listos y los casos delicados.';
   const msg =
     c.mensaje_derivacion === 'ya_aviso'
-      ? `Dale, ya le aviso a ${c.vendedor_nombre} y te escribe por aca.`
+      ? `Dale, ya le aviso a ${c.vendedor_nombre} y te escribe por acá.`
       : c.mensaje_derivacion === 'te_contacta'
         ? `${c.vendedor_nombre} te va a escribir en un rato para seguir con esto.`
         : `Te paso con ${c.vendedor_nombre}, en un momento te escribe.`;
   return [
-    `Tono: ${tonoLabel}`,
-    `Derivacion: ${umbralLabel}`,
-    `Horario humano: ${c.horario_humano_desde}–${c.horario_humano_hasta}`,
-    `Si deriva (C), el cliente ve: “${msg}”`,
+    `Cómo habla: ${tonoLabel}`,
+    `Cuándo te pasa la charla: ${umbralLabel}`,
+    `Tu horario de atención: ${c.horario_humano_desde} a ${c.horario_humano_hasta}`,
+    `Cuando te pasa un cliente, le dice: “${msg}”`,
   ].join('\n');
 }
 
@@ -139,7 +147,7 @@ export function ConfigBotPage() {
       setStatus('Listo. Matías responde así desde el próximo mensaje.');
       void loadHistory();
     } catch {
-      setStatus('Guardado local. Bridge offline — revisá ws-bridge :3099');
+      setStatus('Se guardó en esta computadora, pero el sistema no respondió. Revisá que esté todo prendido.');
     }
   }
 
@@ -153,7 +161,7 @@ export function ConfigBotPage() {
       });
       const j = (await r.json()) as { ok?: boolean; config?: BotConfig; error?: string };
       if (!r.ok || !j.ok || !j.config) {
-        setStatus(j.error || 'No se pudo restaurar');
+        setStatus('No se pudo volver a esa versión.');
         return;
       }
       setCfg({ ...DEFAULTS, ...j.config });
@@ -161,11 +169,11 @@ export function ConfigBotPage() {
       setStatus('Restaurado. Matías usa esta config desde el próximo mensaje.');
       void loadHistory();
     } catch {
-      setStatus('Bridge offline — revisá ws-bridge :3099');
+      setStatus('El sistema no respondió. Revisá que esté todo prendido.');
     }
   }
 
-  if (loading) return <p className="muted">Cargando config…</p>;
+  if (loading) return <p className="muted">Cargando…</p>;
 
   if (entrevistaAbierta) {
     return (
@@ -185,27 +193,27 @@ export function ConfigBotPage() {
   return (
     <div className="config-bot">
       <header className="config-bot__head">
-        <h1>Configuración del bot</h1>
+        <h1>Configurar a Matías</h1>
         <p>
-          Un solo vendedor ({cfg.vendedor_nombre}). Opciones fijas — el prompt base no se
-          reescribe.
+          Cómo atiende a tus clientes y cuándo te los pasa. Los precios y la disponibilidad
+          salen siempre de tus propiedades: estas opciones no los cambian.
         </p>
         {config.useMock ? (
-          <p className="muted">Modo demostración: la config se guarda igual.</p>
+          <p className="muted">Modo demostración: los cambios se guardan igual.</p>
         ) : null}
         <button
           type="button"
-          className="btn btn--ghost"
+          className="btn btn--accent"
           onClick={() => setEntrevistaAbierta(true)}
         >
-          Configurar con una entrevista
+          Enseñarle con una entrevista
         </button>
       </header>
 
       <div className="config-bot__grid">
         <section className="config-bot__form">
           <fieldset>
-            <legend>Tono</legend>
+            <legend>Cómo habla</legend>
             {(
               [
                 ['profesional_cercano', 'Profesional cercano'],
@@ -226,12 +234,12 @@ export function ConfigBotPage() {
           </fieldset>
 
           <fieldset>
-            <legend>Umbral de derivación</legend>
+            <legend>Cuándo te pasa la charla</legend>
             {(
               [
-                ['conservador', 'Conservador'],
-                ['normal', 'Normal'],
-                ['agresivo', 'Agresivo (avisa antes)'],
+                ['conservador', 'Solo cuando hace falta'],
+                ['normal', 'Clientes listos y casos delicados'],
+                ['agresivo', 'Ante cualquier duda'],
               ] as const
             ).map(([value, label]) => (
               <label key={value}>
@@ -249,7 +257,7 @@ export function ConfigBotPage() {
           </fieldset>
 
           <fieldset>
-            <legend>Horario atención humana</legend>
+            <legend>Tu horario de atención</legend>
             <label>
               Desde
               <input
@@ -279,7 +287,7 @@ export function ConfigBotPage() {
           </fieldset>
 
           <fieldset>
-            <legend>Mensaje al derivar (C)</legend>
+            <legend>Qué le dice al cliente cuando te lo pasa</legend>
             {(
               [
                 ['te_paso', 'Te paso con [nombre]…'],
@@ -302,7 +310,7 @@ export function ConfigBotPage() {
           </fieldset>
 
           <label>
-            Nombre del vendedor
+            Tu nombre (así te nombra Matías)
             <input
               type="text"
               value={cfg.vendedor_nombre}
@@ -312,12 +320,12 @@ export function ConfigBotPage() {
             />
           </label>
 
-          <button type="button" className="btn" onClick={() => void save()}>
-            Guardar
+          <button type="button" className="btn btn--primary" onClick={() => void save()}>
+            Guardar cambios
           </button>
           {history.length > 0 ? (
             <div>
-              <h2>Versiones anteriores</h2>
+              <h2>Versiones anteriores (para volver atrás)</h2>
               <ul>
                 {history.slice(0, 8).map((item) => (
                   <li key={item.id}>
@@ -326,7 +334,7 @@ export function ConfigBotPage() {
                       className="btn btn--ghost btn--sm"
                       onClick={() => void restore(item.id)}
                     >
-                      Restaurar {item.id.replace('.json', '')}
+                      Volver a la del {formatVersion(item.id)}
                     </button>
                   </li>
                 ))}
@@ -337,7 +345,7 @@ export function ConfigBotPage() {
         </section>
 
         <aside className="config-bot__preview">
-          <h2>Vista previa</h2>
+          <h2>Así va a atender</h2>
           <pre>{preview}</pre>
         </aside>
       </div>

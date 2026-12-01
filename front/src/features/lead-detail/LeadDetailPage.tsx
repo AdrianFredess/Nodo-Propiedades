@@ -1,26 +1,38 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ArrowLeft,
+  BellOff,
+  CalendarCheck,
+  CalendarDays,
+  CheckCircle2,
+  Flame,
+  Images,
+  MessageCircle,
+  Send,
+  Sparkles,
+} from 'lucide-react';
+import {
   emitRealtime,
   sendTelegramBroadcast,
   sendWhatsAppMessage,
   updateLeadSeguimiento,
+  type Visita,
 } from '../../shared/api/client';
 import {
   buildAgendaMessage,
   buildFichasMessage,
+  primaryPhotoUrl,
 } from '../../shared/lib/fichaMessage';
-import {
-  CANAL_LABEL,
-  SEGUIMIENTO_LABEL,
-  TEMPERATURA_LABEL,
-} from '../../shared/lib/labels';
+import { CANAL_LABEL, TEMPERATURA_LABEL } from '../../shared/lib/labels';
+import { ETAPAS, normalizeEtapa, seguimientoParaEtapa, type Etapa } from '../../shared/lib/etapas';
 import { CanalChip } from '../../shared/ui/CanalChip';
-import { buildLeadResumenLine } from '../../shared/lib/leadResumen';
-import { formatDateTime, relativeTimeFrom } from '../../shared/lib/time';
+import { buildLeadResumenLine, formatPresupuesto } from '../../shared/lib/leadResumen';
+import { relativeTimeFrom } from '../../shared/lib/time';
 import type { AppendChatMessageInput } from '../../shared/hooks/useLeads';
-import type { EstadoSeguimiento, Lead } from '../../shared/types/lead';
+import type { Lead, Propiedad } from '../../shared/types/lead';
 import { ChatMessages } from './ChatMessages';
+import { armarActividad, type Actividad } from './actividad';
 
 interface LeadDetailPageProps {
   lead: Lead | undefined;
@@ -29,6 +41,8 @@ interface LeadDetailPageProps {
   onClearHighlight?: () => void;
   appendChatMessage?: (input: AppendChatMessageInput) => boolean;
   onLeadPatch?: (leadId: string, patch: Partial<Lead>) => void;
+  propiedades?: Propiedad[];
+  visitas?: Visita[];
 }
 
 const PROP_ID_RE = /\b(MZA-\d{3})\b/gi;
@@ -43,17 +57,39 @@ function extractPropiedadesVistas(lead: Lead): string[] {
     const parsed = JSON.parse(ref);
     if (parsed?.id) ids.add(String(parsed.id).toUpperCase());
   } catch {
-    /* not JSON */
+    /* no es JSON */
   }
   for (const h of lead.historial) {
     const blob = `${h.mensajeCliente} ${h.respuestaBot}`;
-    let m: RegExpExecArray | null;
     const re = new RegExp(PROP_ID_RE.source, PROP_ID_RE.flags);
-    while ((m = re.exec(blob)) !== null) {
-      ids.add(m[0].toUpperCase());
-    }
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(blob)) !== null) ids.add(m[0].toUpperCase());
   }
   return [...ids];
+}
+
+function operacionLabel(op: string): string {
+  const o = op.trim().toLowerCase();
+  if (!o) return 'Sin definir';
+  if (o.includes('alquil')) return 'Alquiler';
+  if (o.includes('compr') || o.includes('venta')) return 'Compra';
+  return op;
+}
+
+function precioCorto(p: Propiedad | undefined, id: string): string {
+  if (p?.precioUsd) {
+    return 'USD ' + new Intl.NumberFormat('es-AR').format(p.precioUsd);
+  }
+  return p?.precio || id;
+}
+
+function ActividadIcon({ tipo }: { tipo: Actividad['tipo'] }) {
+  if (tipo === 'temperatura') return <Flame size={12} />;
+  if (tipo === 'fichas') return <Images size={12} />;
+  if (tipo === 'visita') return <CalendarDays size={12} />;
+  if (tipo === 'visita_ok') return <CalendarCheck size={12} />;
+  if (tipo === 'panel') return <Send size={12} />;
+  return <MessageCircle size={12} />;
 }
 
 export function LeadDetailPage({
@@ -63,16 +99,22 @@ export function LeadDetailPage({
   onClearHighlight,
   appendChatMessage,
   onLeadPatch,
+  propiedades = [],
+  visitas = [],
 }: LeadDetailPageProps) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
-  const [updatingSeg, setUpdatingSeg] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
 
   const propiedadesVistas = useMemo(
     () => (lead ? extractPropiedadesVistas(lead) : []),
     [lead],
+  );
+  const actividad = useMemo(
+    () => (lead ? armarActividad(lead, visitas) : []),
+    [lead, visitas],
   );
 
   const clearHighlight = useCallback(() => {
@@ -86,25 +128,30 @@ export function LeadDetailPage({
   if (!lead) {
     return (
       <div className="page-frame page-frame--detail">
-        <header className="page-head page-head--compact page-head--detail">
+        <header className="page-head page-head--compact">
           <div>
-            <h1>Lead no encontrado</h1>
-            <p>Volvé al pipeline.</p>
+            <h1>No encontramos a este cliente</h1>
+            <p>Puede que lo hayan archivado. Volvé a la lista de clientes.</p>
           </div>
         </header>
         <Link className="btn btn--ghost btn--sm" to="/pipeline">
-          Volver
+          Ver clientes
         </Link>
       </div>
     );
   }
 
-  const canSendTelegram =
-    lead.canalOrigen === 'telegram' && Boolean(lead.chatId);
-  const canSendWhatsApp =
-    lead.canalOrigen === 'whatsapp' && Boolean(lead.chatId);
+  const canSendTelegram = lead.canalOrigen === 'telegram' && Boolean(lead.chatId);
+  const canSendWhatsApp = lead.canalOrigen === 'whatsapp' && Boolean(lead.chatId);
   const canSend = canSendTelegram || canSendWhatsApp;
-  const botPaused = Boolean(lead.botPaused || lead.handoff);
+  const botPaused = Boolean(lead.botPaused || lead.temperatura === 'caliente');
+  const etapa = normalizeEtapa(lead.status);
+  const presupuesto = formatPresupuesto(lead.presupuesto);
+
+  function flash(msg: string) {
+    setOkMsg(msg);
+    window.setTimeout(() => setOkMsg(null), 2600);
+  }
 
   async function handleSend(overrideText?: string) {
     const body = (overrideText ?? text).trim();
@@ -113,31 +160,18 @@ export function LeadDetailPage({
       return;
     }
     if (!canSend || !lead) {
-      setError('Este canal no admite envío desde el panel.');
+      setError('Desde el panel todavía no se puede escribir por este canal.');
       return;
     }
     setSending(true);
     setError(null);
-    setOkMsg(null);
     try {
-      if (canSendTelegram) {
-        const result = await sendTelegramBroadcast({
-          chat_ids: [lead.chatId],
-          text: body,
-        });
-        if (!result.ok) {
-          setError(result.error ?? 'No se pudo enviar.');
-          return;
-        }
-      } else {
-        const result = await sendWhatsAppMessage({
-          chatId: lead.chatId,
-          text: body,
-        });
-        if (!result.ok) {
-          setError(result.error ?? 'No se pudo enviar.');
-          return;
-        }
+      const result = canSendTelegram
+        ? await sendTelegramBroadcast({ chat_ids: [lead.chatId], text: body })
+        : await sendWhatsAppMessage({ chatId: lead.chatId, text: body });
+      if (!result.ok) {
+        setError('No se pudo enviar el mensaje. Probá de nuevo.');
+        return;
       }
       appendChatMessage?.({
         leadId: lead.id,
@@ -153,236 +187,280 @@ export function LeadDetailPage({
         side: 'bot',
         source: canSendTelegram ? 'panel' : 'panel-wa',
       });
-      setOkMsg('Enviado');
+      flash('Mensaje enviado');
       if (!overrideText) setText('');
-      window.setTimeout(() => setOkMsg(null), 2200);
     } catch {
-      setError('Error de conexión.');
+      setError('Sin conexión con el sistema. Probá de nuevo.');
     } finally {
       setSending(false);
     }
   }
 
-  async function handleSeguimiento(
-    estadoSeguimiento: EstadoSeguimiento,
-    status?: string,
-  ) {
+  async function handleEtapa(next: Etapa) {
+    if (!lead?.chatId || next === etapa) return;
+    setSaving(true);
+    setError(null);
+    const seguimiento = seguimientoParaEtapa(next);
+    try {
+      const result = await updateLeadSeguimiento({
+        chatId: lead.chatId,
+        status: next,
+        estadoSeguimiento: seguimiento,
+      });
+      if (!result.ok) {
+        setError('No se pudo guardar la etapa. Probá de nuevo.');
+        return;
+      }
+      onLeadPatch?.(lead.id, {
+        status: next,
+        ...(seguimiento ? { estadoSeguimiento: seguimiento } : {}),
+      });
+      flash(next === 'ganado' ? '¡Felicitaciones por la operación!' : 'Etapa actualizada');
+    } catch {
+      setError('Sin conexión con el sistema. Probá de nuevo.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handlePausarRecordatorios() {
     if (!lead?.chatId) return;
-    setUpdatingSeg(true);
+    setSaving(true);
     setError(null);
     try {
       const result = await updateLeadSeguimiento({
         chatId: lead.chatId,
-        estadoSeguimiento,
-        status,
+        estadoSeguimiento: 'respondido',
       });
       if (!result.ok) {
-        setError(result.error ?? 'No se pudo actualizar.');
+        setError('No se pudo guardar. Probá de nuevo.');
         return;
       }
-      onLeadPatch?.(lead.id, {
-        estadoSeguimiento,
-        ...(status ? { status } : {}),
-      });
-      setOkMsg('Listo');
-      window.setTimeout(() => setOkMsg(null), 1800);
-    } catch {
-      setError('Error de conexión.');
+      onLeadPatch?.(lead.id, { estadoSeguimiento: 'respondido' });
+      flash('Matías no le va a mandar más recordatorios');
     } finally {
-      setUpdatingSeg(false);
+      setSaving(false);
     }
   }
 
-  function handleReactivarBot() {
-    if (!lead) return;
-    onLeadPatch?.(lead.id, { botPaused: false, handoff: false });
-    setOkMsg('Bot reactivado en panel (marcá bot_paused=no en Sheets si hace falta)');
-    window.setTimeout(() => setOkMsg(null), 2800);
-  }
+  const recordatoriosActivos =
+    lead.estadoSeguimiento === 'ninguno' || lead.estadoSeguimiento === 'enviado_1';
 
   return (
-    <div className="page-frame page-frame--detail">
-      <header className="page-head page-head--compact page-head--detail">
-        <div>
-          <h1>{lead.nombre}</h1>
-          <p className="lead-detail__resumen">
+    <div className="lead2">
+      <header className="lead2__head">
+        <div style={{ minWidth: 0 }}>
+          <Link to="/pipeline" className="lead2__back">
+            <ArrowLeft size={15} aria-hidden="true" /> Clientes
+          </Link>
+          <h1 className="lead2__name">{lead.nombre || 'Cliente'}</h1>
+          <p className="lead2__summary">
             {buildLeadResumenLine({
               operacion: lead.tipoOperacion,
               zona: lead.zona,
               presupuesto: lead.presupuesto,
             })}
           </p>
-          <p className="lead-detail__channel-meta">
+          <div className="lead2__chips">
             <CanalChip canal={lead.canalOrigen} />
             <span className={`chip chip--sm chip--${lead.temperatura}`}>
               {TEMPERATURA_LABEL[lead.temperatura]}
             </span>
-            {botPaused ? (
-              <span className="chip chip--sm chip--paused">Bot pausado</span>
+            {etapa !== 'abierto' ? (
+              <span
+                className={`chip chip--sm chip--stage${etapa === 'ganado' ? ' chip--stage-ganado' : etapa === 'perdido' ? ' chip--stage-perdido' : ''}`}
+              >
+                {ETAPAS.find((e) => e.id === etapa)?.label}
+              </span>
             ) : null}
-            <span>{relativeTimeFrom(lead.ultimaActualizacion)}</span>
-          </p>
+            <span>Último mensaje {relativeTimeFrom(lead.ultimaActualizacion).toLowerCase()}</span>
+          </div>
         </div>
-        <Link className="btn btn--ghost btn--sm" to="/pipeline">
-          Volver
-        </Link>
       </header>
 
-      {botPaused ? (
-        <div className="handoff-banner" role="status">
+      {botPaused && etapa === 'abierto' ? (
+        <div className="handoff2" role="status">
           <div>
-            <strong>Te toca a vos</strong>
-            <p>La IA dejó de responder. Enviá ficha o link con un clic.</p>
+            <strong>Te toca a vos.</strong>
+            <p>
+              Matías detectó que este cliente está listo y te lo pasó. Escribile desde acá o llamalo.
+            </p>
           </div>
-          <div className="handoff-banner__actions">
-            {propiedadesVistas.length > 0 && canSend ? (
-              <button
-                type="button"
-                className="btn btn--primary btn--sm"
-                disabled={sending}
-                onClick={() =>
-                  void handleSend(buildFichasMessage(propiedadesVistas))
-                }
-              >
-                Enviar ficha
-              </button>
-            ) : null}
-            {canSend ? (
-              <button
-                type="button"
-                className="btn btn--ghost btn--sm"
-                disabled={sending}
-                onClick={() =>
-                  void handleSend(
-                    buildAgendaMessage('', {
-                      chatId: lead.chatId,
-                      nombre: lead.nombre,
-                      canal: lead.canalOrigen,
-                    }),
-                  )
-                }
-              >
-                Enviar link visita
-              </button>
-            ) : null}
+          {canSend ? (
             <button
               type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={handleReactivarBot}
+              className="btn btn--primary btn--sm"
+              disabled={sending}
+              onClick={() =>
+                void handleSend(
+                  buildAgendaMessage('', {
+                    chatId: lead.chatId,
+                    nombre: lead.nombre,
+                    canal: lead.canalOrigen,
+                  }),
+                )
+              }
             >
-              Reactivar bot
+              <CalendarDays size={15} /> Mandarle horarios de visita
             </button>
-          </div>
+          ) : null}
         </div>
       ) : null}
 
-      {error ? (
-        <div className="error-banner error-banner--compact">{error}</div>
-      ) : null}
-      {okMsg ? (
-        <div className="success-banner success-banner--compact">{okMsg}</div>
-      ) : null}
+      {error ? <div className="error-banner error-banner--compact">{error}</div> : null}
+      {okMsg ? <div className="success-banner success-banner--compact">{okMsg}</div> : null}
 
-      <div className="detail-layout detail-layout--fill">
-        <aside className="detail-side panel-card detail-side--compact">
-          <h2 className="detail-section-title">Cliente</h2>
-          <dl className="detail-meta">
-            <div>
-              <dt>Zona</dt>
-              <dd>{lead.zona || '—'}</dd>
-            </div>
-            <div>
-              <dt>Presupuesto</dt>
-              <dd>{lead.presupuesto || '—'}</dd>
-            </div>
-            <div>
-              <dt>Operación</dt>
-              <dd>{lead.tipoOperacion || 'Venta'}</dd>
-            </div>
-            <div>
-              <dt>Seguimiento</dt>
-              <dd>{SEGUIMIENTO_LABEL[lead.estadoSeguimiento]}</dd>
-            </div>
-            <div>
-              <dt>Actualizado</dt>
-              <dd>{formatDateTime(lead.ultimaActualizacion)}</dd>
-            </div>
-          </dl>
+      <div className="lead2__body">
+        <aside className="lead2__side">
+          <section className="panel-card lead2__card">
+            <h2 className="lead2__card-title">Lo que busca</h2>
+            <dl className="facts">
+              <div>
+                <dt>Operación</dt>
+                <dd>{operacionLabel(lead.tipoOperacion)}</dd>
+              </div>
+              <div>
+                <dt>Zona</dt>
+                <dd>{lead.zona || 'Sin definir'}</dd>
+              </div>
+              <div>
+                <dt>Presupuesto</dt>
+                <dd>{presupuesto || 'Sin definir'}</dd>
+              </div>
+              <div>
+                <dt>Canal</dt>
+                <dd>{CANAL_LABEL[lead.canalOrigen]}</dd>
+              </div>
+            </dl>
+          </section>
 
-          {propiedadesVistas.length > 0 ? (
-            <div className="detail-props-vistas">
-              <h2 className="detail-section-title detail-section-title--spaced">
-                Propiedades
-              </h2>
-              <ul className="detail-props-vistas__list">
-                {propiedadesVistas.map((id) => (
-                  <li key={id}>
-                    <Link to={`/catalogo/${encodeURIComponent(id)}`}>{id}</Link>
-                    {canSend ? (
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--xs"
-                        disabled={sending}
-                        onClick={() => void handleSend(buildFichasMessage([id]))}
-                      >
-                        Enviar
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+          <section className="panel-card lead2__card">
+            <h2 className="lead2__card-title">Etapa</h2>
+            <div className="stages" role="group" aria-label="Etapa del cliente">
+              {ETAPAS.map((e) => (
+                <button
+                  key={e.id}
+                  type="button"
+                  className={`stage-btn${etapa === e.id ? ' is-active' : ''}${e.id === 'perdido' ? ' is-lost' : ''}`}
+                  aria-pressed={etapa === e.id}
+                  disabled={saving}
+                  onClick={() => void handleEtapa(e.id)}
+                >
+                  {e.id === 'ganado' ? <CheckCircle2 size={15} aria-hidden="true" /> : null}
+                  {e.label}
+                </button>
+              ))}
             </div>
-          ) : null}
+          </section>
 
-          <div className="detail-send detail-send--compact">
-            <h2 className="detail-section-title detail-section-title--spaced">
-              Escribile
-            </h2>
-            {canSend ? (
-              <>
-                <textarea
-                  className="detail-send__textarea"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder={
-                    canSendTelegram ? 'Mensaje…' : 'Mensaje WhatsApp…'
-                  }
-                  aria-label="Mensaje"
-                  rows={3}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                      e.preventDefault();
-                      void handleSend();
-                    }
-                  }}
-                />
+          <section className="panel-card lead2__card">
+            <h2 className="lead2__card-title">Acciones rápidas</h2>
+            <div className="quick-actions">
+              {canSend && propiedadesVistas.length > 0 ? (
                 <button
                   type="button"
-                  className="btn btn--primary btn--sm"
+                  className="btn btn--sm"
                   disabled={sending}
-                  onClick={() => void handleSend()}
+                  onClick={() => void handleSend(buildFichasMessage(propiedadesVistas))}
                 >
-                  {sending ? 'Enviando…' : 'Enviar'}
+                  <Images size={15} /> Reenviar las fichas que vio
                 </button>
-              </>
-            ) : (
-              <p className="detail-send__hint">
-                Envío no disponible en este canal.
-              </p>
-            )}
-          </div>
+              ) : null}
+              {canSend ? (
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  disabled={sending}
+                  onClick={() =>
+                    void handleSend(
+                      buildAgendaMessage('', {
+                        chatId: lead.chatId,
+                        nombre: lead.nombre,
+                        canal: lead.canalOrigen,
+                      }),
+                    )
+                  }
+                >
+                  <CalendarDays size={15} /> Mandarle horarios de visita
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={saving || !recordatoriosActivos}
+                onClick={() => void handlePausarRecordatorios()}
+              >
+                <BellOff size={15} />
+                {recordatoriosActivos ? 'Frenar recordatorios automáticos' : 'Recordatorios frenados'}
+              </button>
+            </div>
+          </section>
 
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm detail-side__mute"
-            disabled={updatingSeg}
-            onClick={() => void handleSeguimiento('cerrado', 'cerrado')}
-          >
-            Pausar recordatorios auto
-          </button>
+          {propiedadesVistas.length > 0 ? (
+            <section className="panel-card lead2__card">
+              <h2 className="lead2__card-title">Propiedades que vio</h2>
+              {propiedadesVistas.slice(0, 4).map((id) => {
+                const p = propiedades.find((x) => x.id.toUpperCase() === id);
+                const foto = primaryPhotoUrl(id);
+                return (
+                  <Link key={id} to={`/catalogo/${encodeURIComponent(id)}`} className="prop-mini">
+                    {foto ? (
+                      <img className="prop-mini__img" src={foto} alt="" loading="lazy" />
+                    ) : (
+                      <span className="prop-mini__img" />
+                    )}
+                    <span>
+                      <span className="prop-mini__title" style={{ display: 'block' }}>
+                        {p?.titulo || p?.tipo || id}
+                      </span>
+                      <span className="prop-mini__price">
+                        {precioCorto(p, id)}
+                        {p?.zona ? ` · ${p.zona}` : ''}
+                      </span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </section>
+          ) : null}
+
+          {actividad.length > 0 ? (
+            <section className="panel-card lead2__card">
+              <h2 className="lead2__card-title">
+                <Sparkles size={12} aria-hidden="true" /> Actividad
+              </h2>
+              <ol className="timeline">
+                {actividad.map((a) => (
+                  <li key={a.key} className="timeline__item">
+                    <span
+                      className={`timeline__dot${a.tipo === 'temperatura' ? ' timeline__dot--hot' : a.tipo === 'visita_ok' ? ' timeline__dot--ok' : ''}`}
+                      aria-hidden="true"
+                    >
+                      <ActividadIcon tipo={a.tipo} />
+                    </span>
+                    <span>
+                      <span className="timeline__text" style={{ display: 'block' }}>
+                        {a.texto}
+                      </span>
+                      {a.fecha ? (
+                        <span className="timeline__when">
+                          {a.fecha.toLocaleString('es-AR', {
+                            weekday: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
         </aside>
 
-        <section className="detail-main panel-card detail-main--chat">
+        <section className="panel-card lead2__chat detail-main--chat">
           <ChatMessages
             leadKey={lead.id}
             leadName={lead.nombre}
@@ -392,6 +470,38 @@ export function LeadDetailPage({
             highlightKeys={highlightKeys}
             onConsumedHighlight={clearHighlight}
           />
+          {canSend ? (
+            <div className="composer">
+              <div style={{ flex: 1 }}>
+                <textarea
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder={`Escribile a ${lead.nombre || 'el cliente'} por ${CANAL_LABEL[lead.canalOrigen]}…`}
+                  aria-label="Mensaje"
+                  rows={2}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      void handleSend();
+                    }
+                  }}
+                />
+                <p className="composer__hint">Enter para enviar · Shift + Enter para otra línea</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={sending || !text.trim()}
+                onClick={() => void handleSend()}
+              >
+                <Send size={15} /> {sending ? 'Enviando…' : 'Enviar'}
+              </button>
+            </div>
+          ) : (
+            <p className="composer__hint" style={{ padding: '0.7rem 1rem' }}>
+              Desde el panel todavía no se puede escribir por {CANAL_LABEL[lead.canalOrigen]}.
+            </p>
+          )}
         </section>
       </div>
     </div>

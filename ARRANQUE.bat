@@ -45,7 +45,7 @@ if errorlevel 1 echo AVISO: no se pudo re-set webhook TG (revisar red/token)
 
 echo [5/6] Front panel
 cd front
-start "front-nodo" cmd /c "pnpm --ignore-workspace run dev -- --host 127.0.0.1 --port 5173"
+start "front-nodo" cmd /c "pnpm --ignore-workspace exec vite --port 5173 --strictPort"
 cd ..
 
 echo [6/6] ngrok catalogo (opcional)
@@ -70,7 +70,7 @@ echo   POST /webhook/panel-realtime-emit
 echo   POST /webhook/panel-entrevista-config   (PANEL-07)
 echo   POST /webhook/bot-prueba-panel          (Bot Prueba Panel)
 echo.
-echo Workflows MVP video: PANEL-07 Entrevista Config + Bot Prueba Panel
+echo Workflows MVP video: PANEL-07 Entrevista Config + Bot Prueba Panel + PANEL-08 Agenda
 echo   (activar con: node scripts/patch-mvp-f4-entrevista.js --deploy
 echo                node scripts/patch-mvp-f5-probar.js --deploy)
 echo.

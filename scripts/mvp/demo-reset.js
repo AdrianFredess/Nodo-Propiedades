@@ -142,6 +142,56 @@ async function main() {
     report.kept[s.key] = kept.length - 1;
   }
 
+  // Agenda: los turnos pedidos por chats de demo vuelven a quedar libres (mvp-08).
+  const ag = await httpSteps(
+    key,
+    cred,
+    [
+      {
+        name: 'V',
+        method: 'GET',
+        url: `https://sheets.googleapis.com/v4/spreadsheets/${IDS.crm}/values/${encodeURIComponent('Agenda_Visitas')}`,
+      },
+    ],
+    '_TMP demo-reset agenda get',
+  );
+  const agVals = ag.V?.values || [];
+  let liberados = 0;
+  if (agVals.length > 1) {
+    fs.writeFileSync(path.join(bak, 'demo-reset-Agenda_Visitas-antes.csv'), valuesToCsv(agVals));
+    const h = agVals[0].map((x) => String(x).trim());
+    const col = (n) => h.indexOf(n);
+    const next = agVals.map((row, i) => {
+      if (i === 0) return row;
+      const r = [...row];
+      while (r.length < h.length) r.push('');
+      if (demoIds.has(String(r[col('chat_id')] || '').trim())) {
+        liberados += 1;
+        r[col('estado')] = 'libre';
+        for (const n of ['chat_id', 'nombre', 'telefono', 'zona_propiedad', 'comentario', 'creado_at']) {
+          if (col(n) >= 0) r[col(n)] = '';
+        }
+      }
+      return r;
+    });
+    if (liberados > 0) {
+      await httpSteps(
+        key,
+        cred,
+        [
+          {
+            name: 'Put',
+            method: 'PUT',
+            url: `https://sheets.googleapis.com/v4/spreadsheets/${IDS.crm}/values/${encodeURIComponent('Agenda_Visitas!A1')}?valueInputOption=RAW`,
+            body: { values: next },
+          },
+        ],
+        '_TMP demo-reset agenda write',
+      );
+    }
+  }
+  report.agenda_liberados = liberados;
+
   console.log(JSON.stringify({ ok: true, backup: bak, report }, null, 2));
 }
 

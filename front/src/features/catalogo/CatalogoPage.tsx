@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { LayoutGrid, Table2 } from 'lucide-react';
 import { updateStockCell } from '../../shared/api/client';
 import type { Propiedad } from '../../shared/types/lead';
 import { EditableCell } from './EditableCell';
@@ -97,9 +98,54 @@ const COLUMNS: {
 function friendlyError(error: string | null | undefined): string | null {
   if (!error) return null;
   if (/too many requests|quota|429|rate.?limit/i.test(error)) {
-    return 'Google Sheets está limitando lecturas (cuota). El catálogo se reintenta solo; no hace falta refrescar a mano.';
+    return 'La planilla está tardando en responder. El catálogo se vuelve a cargar solo en unos segundos.';
   }
   return error;
+}
+
+function precioLindo(p: Propiedad): string {
+  const n = p.precioUsd ?? parsePrecio(p.precio);
+  if (n > 0) return 'USD ' + new Intl.NumberFormat('es-AR').format(n);
+  return p.precio || 'Consultar';
+}
+
+function PropGrid({ items }: { items: Propiedad[] }) {
+  return (
+    <div className="prop-grid">
+      {items.map((p) => {
+        const foto = p.fotos?.[0];
+        const count = p.interesadosCount ?? p.interesados?.length ?? 0;
+        const estado = String(p.estado || '').toLowerCase();
+        return (
+          <Link key={p.id} to={`/catalogo/${encodeURIComponent(p.id)}`} className="panel-card prop-card">
+            <div className="prop-card__media">
+              {foto ? (
+                <img className="prop-card__img" src={foto} alt={p.titulo || p.tipo} loading="lazy" />
+              ) : (
+                <div className="prop-card__img" />
+              )}
+              {count > 0 ? (
+                <span className="prop-card__badge">
+                  {count} interesado{count === 1 ? '' : 's'}
+                </span>
+              ) : null}
+            </div>
+            <div className="prop-card__body">
+              <span className="prop-card__price">{precioLindo(p)}</span>
+              <span className="prop-card__title">{p.titulo || `${p.tipo} en ${p.zona}`}</span>
+              <span className="prop-card__meta">
+                <span>
+                  {p.operacion || 'Venta'}
+                  {estado && estado !== 'disponible' ? ` · ${p.estado}` : ''}
+                </span>
+                <span>{p.id}</span>
+              </span>
+            </div>
+          </Link>
+        );
+      })}
+    </div>
+  );
 }
 
 function cellValue(p: Propiedad, key: EditableField): string {
@@ -156,7 +202,7 @@ function CatalogoExpandPreview({ propiedad }: { propiedad: Propiedad }) {
               target="_blank"
               rel="noreferrer"
             >
-              Link externo
+              Ver ficha pública
             </a>
           ) : null}
         </div>
@@ -169,7 +215,7 @@ export function CatalogoPage({
   propiedades,
   loading = false,
   error = null,
-  realtimeLabel,
+  realtimeLabel: _realtimeLabel,
   onLocalPatch,
 }: CatalogoPageProps) {
   const navigate = useNavigate();
@@ -177,6 +223,7 @@ export function CatalogoPage({
   const [sortKey, setSortKey] = useState<SortKey>('precio');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [vista, setVista] = useState<'grilla' | 'tabla'>('grilla');
   const softError = friendlyError(error);
 
   const sorted = useMemo(
@@ -205,7 +252,7 @@ export function CatalogoPage({
     const res = await updateStockCell({ id, field, value });
     if (!res.ok) {
       onLocalPatch?.(id, { [field]: prevVal });
-      setSaveError(res.error || 'No se pudo guardar en Sheets');
+      setSaveError('No se pudo guardar el cambio en la planilla. Probá de nuevo.');
       throw new Error(res.error || 'save_failed');
     }
   }
@@ -214,9 +261,30 @@ export function CatalogoPage({
     <div className="page-frame page-frame--catalogo catalogo">
       <header className="page-head page-head--compact">
         <div>
-          <h1>Catálogo</h1>
+          <h1>Propiedades</h1>
+          <p className="page-head__subtitle">
+            {sorted.length} publicadas. Matías solo ofrece lo que está acá, con el precio de acá.
+          </p>
         </div>
         <div className="catalogo-toolbar">
+          <div className="view-toggle" role="group" aria-label="Vista">
+            <button
+              type="button"
+              className={vista === 'grilla' ? 'is-active' : ''}
+              aria-pressed={vista === 'grilla'}
+              onClick={() => setVista('grilla')}
+            >
+              <LayoutGrid size={15} /> Fotos
+            </button>
+            <button
+              type="button"
+              className={vista === 'tabla' ? 'is-active' : ''}
+              aria-pressed={vista === 'tabla'}
+              onClick={() => setVista('tabla')}
+            >
+              <Table2 size={15} /> Planilla
+            </button>
+          </div>
           <label className="catalogo-sort">
             <span className="catalogo-sort__label">Orden</span>
             <select
@@ -239,11 +307,6 @@ export function CatalogoPage({
               ))}
             </select>
           </label>
-          <div className="badge-live">
-            <span className="badge-live__dot" />
-            {sorted.length}
-            {realtimeLabel ? ` · ${realtimeLabel}` : ''}
-          </div>
         </div>
       </header>
 
@@ -254,8 +317,10 @@ export function CatalogoPage({
         <div className="empty-state">Cargando catálogo…</div>
       ) : sorted.length === 0 ? (
         <div className="empty-state">
-          No hay propiedades en el stock o no se pudo leer la planilla.
+          Todavía no hay propiedades cargadas. Cuando las cargues en la planilla, aparecen acá.
         </div>
+      ) : vista === 'grilla' ? (
+        <PropGrid items={sorted} />
       ) : (
         <div className="sheet-wrap sheet-wrap--fill">
           <table className="sheet-table sheet-table--editable">

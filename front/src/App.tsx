@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Navigate,
   Route,
@@ -16,6 +16,8 @@ import { LeadDetailPage } from './features/lead-detail/LeadDetailPage';
 import { AdvisorActionBanner } from './features/notifications/AdvisorActionBanner';
 import { PipelinePage } from './features/pipeline/PipelinePage';
 import { HoyPage } from './features/hoy/HoyPage';
+import { AgendaPage } from './features/agenda/AgendaPage';
+import { useAgenda } from './features/agenda/useAgenda';
 import { ResumenPage } from './features/resumen/ResumenPage';
 import { useAdvisorActions } from './shared/hooks/useAdvisorActions';
 import { useChatUnread } from './shared/hooks/useChatUnread';
@@ -24,6 +26,7 @@ import type { RealtimeEvent } from './shared/hooks/useRealtime';
 import { useTempNotifications } from './shared/hooks/useTempNotifications';
 import { formatDateTime } from './shared/lib/time';
 import type { Propiedad } from './shared/types/lead';
+import type { Visita } from './shared/api/client';
 
 function openLeadIdFromPath(pathname: string): string | null {
   const m = pathname.match(/^\/leads\/([^/]+)/);
@@ -42,6 +45,8 @@ function LeadDetailRoute({
   clearHighlight,
   appendChatMessage,
   patchLead,
+  propiedades,
+  visitas,
 }: {
   findLead: ReturnType<typeof useLeads>['findLead'];
   loading: boolean;
@@ -49,6 +54,8 @@ function LeadDetailRoute({
   clearHighlight: (leadId: string) => void;
   appendChatMessage: ReturnType<typeof useLeads>['appendChatMessage'];
   patchLead: ReturnType<typeof useLeads>['patchLead'];
+  propiedades: Propiedad[];
+  visitas: Visita[];
 }) {
   const { leadId } = useParams();
   const decoded = leadId ? decodeURIComponent(leadId) : '';
@@ -61,6 +68,8 @@ function LeadDetailRoute({
       onClearHighlight={lead ? () => clearHighlight(lead.id) : undefined}
       appendChatMessage={appendChatMessage}
       onLeadPatch={patchLead}
+      propiedades={propiedades}
+      visitas={visitas}
     />
   );
 }
@@ -93,12 +102,15 @@ export default function App() {
     unreadCount: advisorUnread,
     pushFromEvent,
   } = useAdvisorActions();
+  const [agendaKey, setAgendaKey] = useState(0);
   const onRealtimeEvent = useCallback(
     (event: RealtimeEvent) => {
       pushFromEvent(event);
+      if (event.type === 'agenda.updated') setAgendaKey((k) => k + 1);
     },
     [pushFromEvent],
   );
+  const agenda = useAgenda(agendaKey);
 
   const {
     leads,
@@ -169,7 +181,7 @@ export default function App() {
                 {loading && !payload ? (
                   <div className="empty-state">Cargando panel…</div>
                 ) : (
-                  <HoyPage leads={leads} />
+                  <HoyPage leads={leads} visitas={agenda.visitas} />
                 )}
               </>
             }
@@ -192,6 +204,19 @@ export default function App() {
                 error={error}
                 realtimeLabel={realtimeLabel}
                 onLocalPatch={patchPropiedad}
+              />
+            }
+          />
+          <Route
+            path="agenda"
+            element={
+              <AgendaPage
+                leads={leads}
+                visitas={agenda.visitas}
+                loading={agenda.loading}
+                error={agenda.error}
+                onPatch={agenda.patchLocal}
+                onRefresh={() => void agenda.refresh()}
               />
             }
           />
@@ -226,6 +251,8 @@ export default function App() {
                 clearHighlight={clearHighlight}
                 appendChatMessage={appendChatMessage}
                 patchLead={patchLead}
+                propiedades={propiedades}
+                visitas={agenda.visitas}
               />
             }
           />

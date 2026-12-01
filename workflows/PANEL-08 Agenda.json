@@ -1,0 +1,596 @@
+{
+  "name": "PANEL-08 Agenda",
+  "nodes": [
+    {
+      "id": "p08-get",
+      "name": "Webhook Agenda GET",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "panel-agenda-get",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "panel-agenda",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "http://localhost:5173"
+        }
+      }
+    },
+    {
+      "id": "p08-post",
+      "name": "Webhook Agenda POST",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "panel-agenda-post",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "panel-agenda",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "http://localhost:5173"
+        }
+      }
+    },
+    {
+      "id": "p08-auth",
+      "name": "Check Panel Auth",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\r\n\r\nconst item = $input.first().json || {};\r\nconst headers = item.headers || {};\r\nconst norm = {};\r\nfor (const [k, v] of Object.entries(headers)) norm[String(k).toLowerCase()] = v;\r\nconst authHeader = String(norm.authorization || '');\r\nconst bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';\r\nconst got = String(norm['x-panel-token'] || bearer || '').trim();\r\nlet expected = '';\r\ntry {\r\n  expected = String(($env && $env.PANEL_API_TOKEN) || '').trim();\r\n} catch (e) {\r\n  expected = '';\r\n}\r\nlet authOk = false;\r\nif (expected && got) {\r\n  const a = Buffer.from(expected);\r\n  const b = Buffer.from(got);\r\n  authOk = a.length === b.length && crypto.timingSafeEqual(a, b);\r\n}\r\nreturn [{ json: { ...item, _authOk: authOk } }];\r\n"
+      }
+    },
+    {
+      "id": "p08-auth-if",
+      "name": "IF Panel Auth OK",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "version": 2,
+            "typeValidation": "loose",
+            "caseSensitive": true,
+            "leftValue": ""
+          },
+          "conditions": [
+            {
+              "id": "p08-auth-if-c",
+              "leftValue": "={{ $json._authOk }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "p08-401",
+      "name": "Responder Auth Fail",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        480
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'unauthorized' }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "={{ $env.PANEL_ORIGIN || 'http://localhost:5173' }}"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, X-Panel-Token"
+              }
+            ]
+          },
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "p08-read",
+      "name": "Leer Agenda",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        660,
+        300
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "WBM00QjQj4q8xjLF",
+          "name": "Cuenta de Google Sheets"
+        }
+      },
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1a84OL3Y-_ivb9c_dr-galXSM2tMiZtWy6rCJD8ZGLvQ"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Agenda_Visitas"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "p08-proc",
+      "name": "Procesar Agenda",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// PANEL-08 · Procesar Agenda (mvp-08). GET = listar; POST = confirmar | cancelar un turno.\nconst root = $('Check Panel Auth').first().json || {};\nconst body = root.body && typeof root.body === 'object' ? root.body : {};\nconst action = String(body.action || '').trim().toLowerCase();\nconst rows = $input.all().map((i) => i.json).filter((r) => r && !r.error && r.slot_id);\n\nconst pick = (r) => ({\n  slot_id: String(r.slot_id || ''),\n  fecha: String(r.fecha || ''),\n  hora: String(r.hora || ''),\n  estado: String(r.estado || 'libre').toLowerCase(),\n  chat_id: String(r.chat_id || ''),\n  nombre: String(r.nombre || ''),\n  telefono: String(r.telefono || ''),\n  zona_propiedad: String(r.zona_propiedad || ''),\n  comentario: String(r.comentario || ''),\n  canal: String(r.canal || ''),\n});\n\nif (!action) {\n  // Lista: desde hace 7 días hasta dentro de 60.\n  const desde = Date.now() - 7 * 86400000;\n  const hasta = Date.now() + 60 * 86400000;\n  const visitas = rows.map(pick).filter((v) => {\n    const t = new Date(v.fecha + 'T12:00:00').getTime();\n    return Number.isFinite(t) && t >= desde && t <= hasta;\n  });\n  return [{ json: { mode: 'list', ok: true, visitas } }];\n}\n\nconst slotId = String(body.slot_id || '').trim();\nif (!['confirmar', 'cancelar'].includes(action)) {\n  return [{ json: { mode: 'error', ok: false, error: 'accion_invalida' } }];\n}\nconst row = rows.find((r) => String(r.slot_id) === slotId);\nif (!row) return [{ json: { mode: 'error', ok: false, error: 'turno_inexistente' } }];\nconst v = pick(row);\nif (action === 'confirmar' && v.estado !== 'a_confirmar') {\n  return [{ json: { mode: 'error', ok: false, error: 'turno_no_pendiente' } }];\n}\n\nconst DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];\nconst m = v.fecha.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\nconst cuando = m\n  ? (() => {\n      const d = new Date(+m[1], +m[2] - 1, +m[3]);\n      return 'el ' + DIAS[d.getDay()] + ' ' + d.getDate() + ' a las ' + v.hora;\n    })()\n  : v.fecha + ' ' + v.hora;\nconst primer = (v.nombre || '').split(' ')[0];\n\nconst update =\n  action === 'confirmar'\n    ? { ...v, estado: 'confirmado' }\n    : { ...v, estado: 'libre', chat_id: '', nombre: '', telefono: '', zona_propiedad: '', comentario: '' };\n\n// La hoja no guarda el canal: los ids de Telegram tienen hasta 11 dígitos;\n// los de WhatsApp son teléfonos con 549… (13 dígitos). No se manda por el canal equivocado.\nconst esTelegram = (!v.canal || v.canal === 'telegram') && /^-?\\d{5,11}$/.test(v.chat_id);\nreturn [\n  {\n    json: {\n      mode: 'update',\n      ok: true,\n      action,\n      update,\n      chat_id: v.chat_id,\n      avisar_cliente: action === 'confirmar' && esTelegram,\n      texto_cliente:\n        'Hola' +\n        (primer ? ' ' + primer : '') +\n        '! Te confirmo la visita ' +\n        cuando +\n        (v.zona_propiedad ? ' (' + v.zona_propiedad + ')' : '') +\n        '. Te esperamos. Si te surge algo, avisame por acá.',\n    },\n  },\n];\n"
+      }
+    },
+    {
+      "id": "p08-is-upd",
+      "name": "IF Es Cambio",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "version": 2,
+            "typeValidation": "loose",
+            "caseSensitive": true,
+            "leftValue": ""
+          },
+          "conditions": [
+            {
+              "id": "p08-is-upd-c",
+              "leftValue": "={{ $json.mode === 'update' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "p08-list",
+      "name": "Responder Lista",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        480
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: $json.ok, visitas: $json.visitas || [], error: $json.error }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "={{ $env.PANEL_ORIGIN || 'http://localhost:5173' }}"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, X-Panel-Token"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "p08-upd",
+      "name": "Actualizar Turno",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1320,
+        200
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "WBM00QjQj4q8xjLF",
+          "name": "Cuenta de Google Sheets"
+        }
+      },
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1a84OL3Y-_ivb9c_dr-galXSM2tMiZtWy6rCJD8ZGLvQ"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Agenda_Visitas"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "slot_id"
+          ],
+          "schema": [],
+          "value": {
+            "slot_id": "={{ $('Procesar Agenda').first().json.update.slot_id }}",
+            "estado": "={{ $('Procesar Agenda').first().json.update.estado }}",
+            "chat_id": "={{ $('Procesar Agenda').first().json.update.chat_id }}",
+            "nombre": "={{ $('Procesar Agenda').first().json.update.nombre }}",
+            "telefono": "={{ $('Procesar Agenda').first().json.update.telefono }}",
+            "zona_propiedad": "={{ $('Procesar Agenda').first().json.update.zona_propiedad }}",
+            "comentario": "={{ $('Procesar Agenda').first().json.update.comentario }}"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "p08-avisar-if",
+      "name": "IF Avisar Cliente",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "version": 2,
+            "typeValidation": "loose",
+            "caseSensitive": true,
+            "leftValue": ""
+          },
+          "conditions": [
+            {
+              "id": "p08-avisar-if-c",
+              "leftValue": "={{ $('Procesar Agenda').first().json.avisar_cliente === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "p08-tg",
+      "name": "Telegram Confirmar Cliente",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "__SET_TELEGRAM_CREDENTIAL_ID__",
+          "name": "Telegram Bot Inmobiliaria"
+        }
+      },
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "={{ $('Procesar Agenda').first().json.chat_id }}",
+        "text": "={{ $('Procesar Agenda').first().json.texto_cliente }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "p08-lead",
+      "name": "Marcar Lead Visita",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1980,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "WBM00QjQj4q8xjLF",
+          "name": "Cuenta de Google Sheets"
+        }
+      },
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1a84OL3Y-_ivb9c_dr-galXSM2tMiZtWy6rCJD8ZGLvQ"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads_Bot"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [],
+          "value": {
+            "chat_id": "={{ $('Procesar Agenda').first().json.chat_id }}",
+            "status": "visita_agendada",
+            "estado_seguimiento": "respondido"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "p08-emit",
+      "name": "Emit Agenda Updated",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        200
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5678/webhook/panel-realtime-emit",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Panel-Token",
+              "value": "={{ $env.PANEL_API_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: 'agenda.updated', payload: { slotId: String($('Procesar Agenda').first().json.update?.slot_id || ''), chatId: String($('Procesar Agenda').first().json.chat_id || '') } }) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "p08-ok",
+      "name": "Responder Cambio",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: $('Procesar Agenda').first().json.ok, action: $('Procesar Agenda').first().json.action, error: $('Procesar Agenda').first().json.error }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "={{ $env.PANEL_ORIGIN || 'http://localhost:5173' }}"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, X-Panel-Token"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Agenda GET": {
+      "main": [
+        [
+          {
+            "node": "Check Panel Auth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Agenda POST": {
+      "main": [
+        [
+          {
+            "node": "Check Panel Auth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Panel Auth": {
+      "main": [
+        [
+          {
+            "node": "IF Panel Auth OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Panel Auth OK": {
+      "main": [
+        [
+          {
+            "node": "Leer Agenda",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Auth Fail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Agenda": {
+      "main": [
+        [
+          {
+            "node": "Procesar Agenda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar Agenda": {
+      "main": [
+        [
+          {
+            "node": "IF Es Cambio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Es Cambio": {
+      "main": [
+        [
+          {
+            "node": "Actualizar Turno",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Lista",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar Turno": {
+      "main": [
+        [
+          {
+            "node": "IF Avisar Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Avisar Cliente": {
+      "main": [
+        [
+          {
+            "node": "Telegram Confirmar Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Emit Agenda Updated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Confirmar Cliente": {
+      "main": [
+        [
+          {
+            "node": "Marcar Lead Visita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar Lead Visita": {
+      "main": [
+        [
+          {
+            "node": "Emit Agenda Updated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Agenda Updated": {
+      "main": [
+        [
+          {
+            "node": "Responder Cambio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

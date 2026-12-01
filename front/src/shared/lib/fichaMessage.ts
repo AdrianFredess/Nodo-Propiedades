@@ -42,7 +42,7 @@ export function buildFichasMessage(propIds: string[]): string {
     .map((id) => String(id || '').trim().toUpperCase())
     .filter(Boolean)
     .slice(0, 3);
-  if (!ids.length) return 'Te dejo las opciones que veníamos mirando.';
+  if (!ids.length) return 'Te paso las opciones que veníamos mirando.';
 
   const blocks = ids.map((id) => {
     const m = MEDIA[id];
@@ -54,7 +54,7 @@ export function buildFichasMessage(propIds: string[]): string {
     return `· ${head}${zona}${precio}${link}`;
   });
 
-  return `Mira, te dejo estas:\n\n${blocks.join('\n\n')}\n\nCual te cierra mas?`;
+  return `Te paso las fichas:\n\n${blocks.join('\n\n')}\n\nCuál te gustó más?`;
 }
 
 export function buildAgendaMessage(
@@ -66,9 +66,9 @@ export function buildAgendaMessage(
     url = buildAgendaLink(opts.chatId, opts.nombre, opts.canal);
   }
   if (!url) {
-    return 'Dale, coordinamos la visita. El asesor te confirma el dia por aca.';
+    return 'Dale, coordinamos la visita. Te confirmo el día y la hora por acá.';
   }
-  return `Dale, coordinamos. Link para agendar:\n${url}\n\nCuando lo completes te confirma el asesor.`;
+  return `Dale, coordinamos. Elegí el día y la hora que te queden mejor acá:\n${url}\n\nApenas lo completes te confirmo.`;
 }
 
 export function primaryPhotoUrl(propId: string): string | null {

@@ -1,0 +1,662 @@
+{
+  "name": "CITA-01 Formulario Visita",
+  "nodes": [
+    {
+      "id": "cita-get",
+      "name": "Webhook Form GET",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        240
+      ],
+      "webhookId": "cita-form",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "cita-form",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "cita-read",
+      "name": "Leer Agenda Libre",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        470,
+        240
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "WBM00QjQj4q8xjLF",
+          "name": "Cuenta de Google Sheets"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1a84OL3Y-_ivb9c_dr-galXSM2tMiZtWy6rCJD8ZGLvQ"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Agenda_Visitas"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cita-build",
+      "name": "Armar HTML Form",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        240
+      ],
+      "parameters": {
+        "jsCode": "// CITA-01 · Armar HTML Form (mvp-08). Turnos libres de los próximos 14 días, agrupados por día.\nconst q = $('Webhook Form GET').first().json.query || {};\nconst esc = (s) =>\n  String(s || '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;');\nconst chatId = String(q.chat_id || q.chatId || '').trim();\nconst nombre = String(q.nombre || '').trim();\nconst zona = String(q.zona || q.propiedad || '').trim();\nconst canal = String(q.canal || 'telegram').trim();\n\nconst DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];\nconst MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];\nconst now = new Date();\nconst limite = new Date(now.getTime() + 14 * 86400000);\nconst fechaDe = (r) => {\n  const m = String(r.fecha || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  const h = String(r.hora || '00:00').match(/^(\\d{1,2}):(\\d{2})/);\n  if (!m) return null;\n  return new Date(+m[1], +m[2] - 1, +m[3], h ? +h[1] : 0, h ? +h[2] : 0);\n};\n\nconst rows = $input.all().map((i) => i.json).filter((r) => r && !r.error);\nconst libres = rows\n  .filter((r) => String(r.estado || '').toLowerCase() === 'libre')\n  .map((r) => ({ r, d: fechaDe(r) }))\n  .filter((x) => x.d && x.d.getTime() > now.getTime() + 60 * 60000 && x.d < limite)\n  .sort((a, b) => a.d - b.d);\n\nconst porDia = new Map();\nfor (const x of libres) {\n  const k = String(x.r.fecha);\n  if (!porDia.has(k)) porDia.set(k, { d: x.d, items: [] });\n  porDia.get(k).items.push(x.r);\n}\n\nconst hoyK = now.toDateString();\nconst mananaK = new Date(now.getTime() + 86400000).toDateString();\nlet bloques = '';\nfor (const [, g] of porDia) {\n  const ds = g.d.toDateString();\n  const titulo =\n    ds === hoyK ? 'Hoy' : ds === mananaK ? 'Mañana' : DIAS[g.d.getDay()][0].toUpperCase() + DIAS[g.d.getDay()].slice(1);\n  bloques +=\n    '<fieldset class=\"day\"><legend>' +\n    titulo +\n    ' <span>' +\n    g.d.getDate() +\n    ' ' +\n    MESES[g.d.getMonth()] +\n    '</span></legend><div class=\"slots\">' +\n    g.items\n      .map((r) => {\n        const id = esc(r.slot_id);\n        return (\n          '<label class=\"slot\"><input type=\"radio\" name=\"slot_id\" value=\"' +\n          id +\n          '\" required/><span>' +\n          esc(r.hora) +\n          '</span></label>'\n        );\n      })\n      .join('') +\n    '</div></fieldset>';\n}\nif (!bloques) {\n  bloques =\n    '<p class=\"empty\">Por ahora no quedan horarios libres. Escribinos por el chat y te ofrecemos otro día.</p>';\n}\n\nconst action = 'https://deranged-defile-comrade.ngrok-free.dev/webhook/cita-submit';\nconst html = `<!DOCTYPE html>\n<html lang=\"es\"><head>\n<meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>\n<title>Elegí tu visita · Nodo Propiedades</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/>\n<link href=\"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;600;700&display=swap\" rel=\"stylesheet\"/>\n<style>\n:root{--brand:#123f35;--deep:#0b2b24;--sand:#b5803a;--ink:#1b211e;--muted:#667069;--line:#e3e0d7;--bg:#f7f5f0}\n*{box-sizing:border-box}\nbody{margin:0;font-family:Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink)}\nheader{background:var(--deep);color:#f3efe6;padding:22px 20px 70px}\n.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;max-width:520px;margin:0 auto}\n.brand i{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-style:normal;color:var(--sand)}\n.card{max-width:520px;margin:-52px auto 32px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px 22px;box-shadow:0 10px 30px rgba(27,33,30,.08)}\nh1{font-family:Fraunces,Georgia,serif;font-size:1.6rem;margin:0 0 6px;letter-spacing:-.02em}\np.lead{margin:0 0 18px;color:var(--muted);line-height:1.5}\n.day{border:0;padding:0;margin:0 0 14px}\n.day legend{font-weight:700;margin-bottom:8px;font-size:.95rem}\n.day legend span{color:var(--muted);font-weight:600;margin-left:4px}\n.slots{display:flex;flex-wrap:wrap;gap:8px}\n.slot input{position:absolute;opacity:0;pointer-events:none}\n.slot span{display:inline-block;padding:10px 16px;border:1px solid var(--line);border-radius:12px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;background:#fbfaf7}\n.slot input:checked+span{background:var(--brand);border-color:var(--brand);color:#fff}\n.slot input:focus-visible+span{outline:3px solid rgba(181,128,58,.45)}\nlabel.f{display:block;font-size:.85rem;margin:14px 0 6px;font-weight:700}\ninput.t,textarea{width:100%;padding:12px 13px;border:1px solid #d3cfc3;border-radius:12px;font:inherit;background:#fff}\nbutton{margin-top:20px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;font-size:1rem;cursor:pointer}\n.empty{background:#fbf2df;border:1px solid #ecd2a0;border-radius:12px;padding:12px;color:#6f4a0f}\n.foot{text-align:center;color:var(--muted);font-size:.8rem;margin-top:14px}\n</style></head><body>\n<header><div class=\"brand\"><i>⌂</i> Nodo Propiedades</div></header>\n<main class=\"card\">\n<h1>Elegí cuándo querés verla</h1>\n<p class=\"lead\">${nombre ? 'Hola ' + esc(nombre.split(' ')[0]) + '! ' : ''}Tocá el horario que te quede mejor. Te confirmamos por el chat.</p>\n<form method=\"POST\" action=\"${action}\">\n<input type=\"hidden\" name=\"chat_id\" value=\"${esc(chatId)}\"/>\n<input type=\"hidden\" name=\"canal\" value=\"${esc(canal)}\"/>\n${bloques}\n<label class=\"f\" for=\"nombre\">Tu nombre</label>\n<input class=\"t\" id=\"nombre\" name=\"nombre\" required autocomplete=\"name\" value=\"${esc(nombre)}\"/>\n<label class=\"f\" for=\"tel\">Teléfono o WhatsApp</label>\n<input class=\"t\" id=\"tel\" name=\"telefono\" required inputmode=\"tel\" autocomplete=\"tel\" placeholder=\"261 555 1234\"/>\n<label class=\"f\" for=\"prop\">Qué propiedad querés ver</label>\n<input class=\"t\" id=\"prop\" name=\"zona_propiedad\" value=\"${esc(zona)}\" placeholder=\"Ej. la casa de Chacras\"/>\n<label class=\"f\" for=\"com\">Algo más que tengamos que saber (opcional)</label>\n<textarea id=\"com\" name=\"comentario\" rows=\"2\"></textarea>\n<button type=\"submit\" ${libres.length ? '' : 'disabled'}>Pedir esta visita</button>\n<p class=\"foot\">Nodo Propiedades · Mendoza</p>\n</form>\n</main></body></html>`;\nreturn [{ json: { html, libres: libres.length } }];\n"
+      }
+    },
+    {
+      "id": "cita-resp-get",
+      "name": "Responder HTML Form",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1250,
+        240
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "cita-post",
+      "name": "Webhook Form POST",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        680
+      ],
+      "webhookId": "cita-submit",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cita-submit",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "cita-parse",
+      "name": "Parsear Submit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        680
+      ],
+      "parameters": {
+        "jsCode": "const root = $input.first().json;\nconst body = root.body && typeof root.body === 'object' ? root.body : root;\nconst get = (k) => String(body[k] || '').trim();\nconst slot_id = get('slot_id');\nconst row = {\n  ok: Boolean(slot_id && get('nombre') && get('telefono')),\n  slot_id,\n  chat_id: get('chat_id'),\n  canal: get('canal') || 'telegram',\n  nombre: get('nombre'),\n  telefono: get('telefono'),\n  email: get('email'),\n  zona_propiedad: get('zona_propiedad'),\n  comentario: get('comentario'),\n  recibido_at: new Date().toISOString(),\n  error: !slot_id ? 'slot_requerido' : (!get('nombre') || !get('telefono') ? 'faltan_campos' : ''),\n};\nreturn [{ json: row }];"
+      }
+    },
+    {
+      "id": "cita-read2",
+      "name": "Leer Agenda Check",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        860,
+        680
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "WBM00QjQj4q8xjLF",
+          "name": "Cuenta de Google Sheets"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1a84OL3Y-_ivb9c_dr-galXSM2tMiZtWy6rCJD8ZGLvQ"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Agenda_Visitas"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cita-check",
+      "name": "Validar Slot Libre",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1250,
+        680
+      ],
+      "parameters": {
+        "jsCode": "const prep = $('Parsear Submit').first().json;\nif (!prep.ok) return [{ json: { ...prep, ok: false } }];\nconst rows = $input.all().map((i) => i.json).filter((r) => r && !r.error);\nconst slot = rows.find((r) => String(r.slot_id || '').trim() === prep.slot_id);\nif (!slot) return [{ json: { ...prep, ok: false, error: 'slot_inexistente' } }];\nconst estado = String(slot.estado || '').toLowerCase();\n/* mvp-08: no turnos pasados */\nconst fm = String(slot.fecha || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\nconst hm = String(slot.hora || '').match(/^(\\d{1,2}):(\\d{2})/);\nif (fm && new Date(+fm[1], +fm[2] - 1, +fm[3], hm ? +hm[1] : 0, hm ? +hm[2] : 0).getTime() < Date.now()) {\n  return [{ json: { ...prep, ok: false, error: 'turno_pasado', fecha: slot.fecha, hora: slot.hora } }];\n}\nif (estado !== 'libre') {\n  return [{ json: { ...prep, ok: false, error: 'slot_ocupado', fecha: slot.fecha, hora: slot.hora } }];\n}\nreturn [{\n  json: {\n    ...prep,\n    ok: true,\n    fecha: slot.fecha,\n    hora: slot.hora,\n    estado: 'a_confirmar',\n    creado_at: prep.recibido_at,\n  },\n}];"
+      }
+    },
+    {
+      "id": "cita-if",
+      "name": "IF Slot OK",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1640,
+        680
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ok",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cita-upd",
+      "name": "Reservar Slot a_confirmar",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2060,
+        520
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "WBM00QjQj4q8xjLF",
+          "name": "Cuenta de Google Sheets"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1a84OL3Y-_ivb9c_dr-galXSM2tMiZtWy6rCJD8ZGLvQ"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Agenda_Visitas"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "slot_id"
+          ],
+          "schema": [],
+          "value": {
+            "slot_id": "={{ $json.slot_id }}",
+            "fecha": "={{ $json.fecha }}",
+            "hora": "={{ $json.hora }}",
+            "estado": "a_confirmar",
+            "chat_id": "={{ $json.chat_id }}",
+            "nombre": "={{ $json.nombre }}",
+            "telefono": "={{ $json.telefono }}",
+            "zona_propiedad": "={{ $json.zona_propiedad }}",
+            "comentario": "={{ $json.comentario }}",
+            "creado_at": "={{ $json.recibido_at }}"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cita-mail",
+      "name": "Email Cita Gmail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2060,
+        760
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "https://formsubmit.co/ajax/adrianfredes12@gmail.com",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.nombre || 'Lead', email: $json.email || 'noreply@nodopropiedades.local', _subject: 'VISITA A CONFIRMAR — ' + ($json.fecha||'') + ' ' + ($json.hora||'') + ' — ' + ($json.nombre||''), message: 'Pedido de visita (a confirmar)\\n\\nTurno: ' + ($json.fecha||'') + ' ' + ($json.hora||'') + '\\nSlot: ' + ($json.slot_id||'') + '\\nNombre: ' + ($json.nombre||'') + '\\nTel: ' + ($json.telefono||'') + '\\nEmail: ' + ($json.email||'') + '\\nZona/Prop: ' + ($json.zona_propiedad||'') + '\\nComentario: ' + ($json.comentario||'') + '\\nChat: ' + ($json.chat_id||'') + '\\nCanal: ' + ($json.canal||'') + '\\n\\nEn Agenda_Visitas quedó estado=a_confirmar. Confirmá o liberá el slot.' }) }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "cita-lead",
+      "name": "Marcar Lead Cita",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2480,
+        520
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "WBM00QjQj4q8xjLF",
+          "name": "Cuenta de Google Sheets"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1a84OL3Y-_ivb9c_dr-galXSM2tMiZtWy6rCJD8ZGLvQ"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads_Bot"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [],
+          "value": {
+            "chat_id": "={{ $('Validar Slot Libre').first().json.chat_id }}",
+            "estado_seguimiento": "respondido",
+            "status": "visita_agendada",
+            "temperature": "caliente",
+            "phone": "={{ $('Validar Slot Libre').first().json.telefono }}",
+            "last_message": "={{ 'Visita a confirmar: ' + $('Validar Slot Libre').first().json.fecha + ' ' + $('Validar Slot Libre').first().json.hora }}",
+            "ultima_actualizacion": "={{ $('Validar Slot Libre').first().json.recibido_at }}"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cita-thanks",
+      "name": "HTML Gracias",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        760
+      ],
+      "parameters": {
+        "jsCode": "// CITA-01 · HTML Gracias (mvp-08)\nconst j = $json;\nconst ok = j.ok !== false && !j.error;\nconst DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];\nconst MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];\nconst m = String(j.fecha || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\nconst cuando = m\n  ? (() => {\n      const d = new Date(+m[1], +m[2] - 1, +m[3]);\n      return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] + ' a las ' + String(j.hora || '');\n    })()\n  : String(j.fecha || '') + ' ' + String(j.hora || '');\nconst base =\n  '<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>' +\n  '<link href=\"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;700&display=swap\" rel=\"stylesheet\"/>' +\n  '<style>body{margin:0;font-family:Manrope,system-ui,sans-serif;background:#f7f5f0;color:#1b211e;display:grid;place-items:center;min-height:100vh;padding:20px;box-sizing:border-box}' +\n  '.c{background:#fff;border:1px solid #e3e0d7;border-radius:18px;padding:30px 26px;max-width:440px;text-align:center;box-shadow:0 10px 30px rgba(27,33,30,.08)}' +\n  'h1{font-family:Fraunces,Georgia,serif;margin:0 0 10px;font-size:1.6rem}p{color:#667069;line-height:1.5;margin:0 0 8px}strong{color:#1b211e}' +\n  '.ok{width:54px;height:54px;border-radius:50%;background:#e5f3ec;color:#2f7a55;display:grid;place-items:center;font-size:28px;margin:0 auto 14px}' +\n  'a{display:inline-block;margin-top:12px;color:#123f35;font-weight:700}</style></head><body><div class=\"c\">';\nconst html = ok\n  ? base +\n    '<div class=\"ok\">✓</div><h1>¡Listo!</h1><p>Pediste la visita para el <strong>' +\n    cuando +\n    '</strong>.</p><p>En un rato te confirmamos por el chat.</p></div></body></html>'\n  : base +\n    '<h1>Ese horario se acaba de ocupar</h1><p>Volvé atrás y elegí otro. Si no te sirve ninguno, escribinos por el chat.</p><a href=\"javascript:history.back()\">Elegir otro horario</a></div></body></html>';\nreturn [{ json: { ...j, html } }];\n"
+      }
+    },
+    {
+      "id": "cita-resp-post",
+      "name": "Responder HTML Gracias",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2900,
+        760
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "cita-sticky-titulo",
+      "name": "NOTE · Citas",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -80
+      ],
+      "parameters": {
+        "content": "## CITA-01 — Formulario de visita",
+        "width": 480,
+        "height": 140,
+        "color": 4
+      }
+    },
+    {
+      "id": "cita-sticky-get",
+      "name": "NOTE · A Mostrar form",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        40,
+        80
+      ],
+      "parameters": {
+        "content": "## A · GET — mostrar formulario\nLee agenda libre → HTML.",
+        "width": 1380,
+        "height": 360,
+        "color": 5
+      }
+    },
+    {
+      "id": "cita-sticky-post",
+      "name": "NOTE · B Reservar",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        40,
+        520
+      ],
+      "parameters": {
+        "content": "## B · POST — reservar turno\nValida slot → reserva → email → actualiza lead.",
+        "width": 3060,
+        "height": 560,
+        "color": 3
+      }
+    },
+    {
+      "id": "cita-avisar-ventas",
+      "name": "Avisar Ventas Visita",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "__SET_TELEGRAM_CREDENTIAL_ID__",
+          "name": "Telegram Bot Inmobiliaria"
+        }
+      },
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "={{ $env.OWNER_TELEGRAM_CHAT_ID }}",
+        "text": "={{ (() => { const v = $('Validar Slot Libre').first().json; const D=['domingo','lunes','martes','miércoles','jueves','viernes','sábado']; const m=String(v.fecha||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/); const dia = m ? D[new Date(+m[1],+m[2]-1,+m[3]).getDay()] + ' ' + (+m[3]) : v.fecha; return '📅 Pidieron una visita\\n' + (v.nombre||'Cliente') + ' · ' + dia + ' a las ' + v.hora + (v.zona_propiedad ? '\\nPropiedad: ' + v.zona_propiedad : '') + (v.telefono ? '\\nTeléfono: ' + v.telefono : '') + '\\n\\nConfirmala desde la Agenda del panel.'; })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "cita-emit-agenda",
+      "name": "Emit Agenda Updated",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5678/webhook/panel-realtime-emit",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Panel-Token",
+              "value": "={{ $env.PANEL_API_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: 'agenda.updated', payload: { chatId: String($('Validar Slot Libre').first().json.chat_id || ''), slotId: String($('Validar Slot Libre').first().json.slot_id || '') } }) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "cita-prep-gracias",
+      "name": "Preparar Gracias OK",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        160
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { ...$('Validar Slot Libre').first().json, ok: true, error: '' } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Form GET": {
+      "main": [
+        [
+          {
+            "node": "Leer Agenda Libre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Agenda Libre": {
+      "main": [
+        [
+          {
+            "node": "Armar HTML Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar HTML Form": {
+      "main": [
+        [
+          {
+            "node": "Responder HTML Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Form POST": {
+      "main": [
+        [
+          {
+            "node": "Parsear Submit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear Submit": {
+      "main": [
+        [
+          {
+            "node": "Leer Agenda Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Agenda Check": {
+      "main": [
+        [
+          {
+            "node": "Validar Slot Libre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Slot Libre": {
+      "main": [
+        [
+          {
+            "node": "IF Slot OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Slot OK": {
+      "main": [
+        [
+          {
+            "node": "Reservar Slot a_confirmar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTML Gracias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reservar Slot a_confirmar": {
+      "main": [
+        [
+          {
+            "node": "Marcar Lead Cita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar Lead Cita": {
+      "main": [
+        [
+          {
+            "node": "Avisar Ventas Visita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avisar Ventas Visita": {
+      "main": [
+        [
+          {
+            "node": "Emit Agenda Updated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Agenda Updated": {
+      "main": [
+        [
+          {
+            "node": "Preparar Gracias OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Gracias OK": {
+      "main": [
+        [
+          {
+            "node": "HTML Gracias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML Gracias": {
+      "main": [
+        [
+          {
+            "node": "Responder HTML Gracias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -50,6 +50,10 @@ export const config = {
     'VITE_ENTREVISTA_URL',
     'http://localhost:5678/webhook/panel-entrevista-config',
   ),
+  agendaUrl: envUrl(
+    'VITE_AGENDA_URL',
+    'http://localhost:5678/webhook/panel-agenda',
+  ),
   probarBotUrl: envUrl(
     'VITE_PROBAR_BOT_URL',
     'http://localhost:5678/webhook/bot-prueba-panel',
@@ -669,4 +673,91 @@ export async function updateLeadSeguimiento(input: {
       : input.estadoSeguimiento ?? null,
     status: parsed.status ? String(parsed.status) : input.status ?? null,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Agenda de visitas (PANEL-08)                                         */
+/* ------------------------------------------------------------------ */
+
+export type EstadoVisita = 'libre' | 'a_confirmar' | 'confirmado';
+
+export interface Visita {
+  slotId: string;
+  fecha: string;
+  hora: string;
+  estado: EstadoVisita;
+  chatId: string;
+  nombre: string;
+  telefono: string;
+  propiedad: string;
+  comentario: string;
+  canal: string;
+}
+
+export interface AgendaPayload {
+  ok: boolean;
+  visitas: Visita[];
+  error?: string;
+}
+
+function mapVisita(raw: unknown): Visita | null {
+  const r = asRecord(raw);
+  const slotId = String(r.slot_id ?? r.slotId ?? '').trim();
+  const fecha = String(r.fecha ?? '').trim();
+  if (!slotId || !fecha) return null;
+  const e = String(r.estado ?? 'libre').trim().toLowerCase();
+  const estado: EstadoVisita =
+    e === 'confirmado' || e === 'a_confirmar' ? e : 'libre';
+  return {
+    slotId,
+    fecha,
+    hora: String(r.hora ?? '').trim(),
+    estado,
+    chatId: String(r.chat_id ?? r.chatId ?? '').trim(),
+    nombre: String(r.nombre ?? '').trim(),
+    telefono: String(r.telefono ?? '').trim(),
+    propiedad: String(r.zona_propiedad ?? r.propiedad ?? '').trim(),
+    comentario: String(r.comentario ?? '').trim(),
+    canal: String(r.canal ?? '').trim(),
+  };
+}
+
+export async function fetchAgenda(): Promise<AgendaPayload> {
+  if (config.useMock) return { ok: true, visitas: [] };
+  const response = await fetch(config.agendaUrl, {
+    method: 'GET',
+    headers: panelHeaders(),
+  });
+  const data: unknown = await response.json().catch(() => ({}));
+  const parsed = asRecord(data);
+  if (!response.ok || parsed.ok === false) {
+    return {
+      ok: false,
+      visitas: [],
+      error: String(parsed.error ?? `HTTP ${response.status}`),
+    };
+  }
+  const list = Array.isArray(parsed.visitas) ? parsed.visitas : [];
+  return {
+    ok: true,
+    visitas: list.map(mapVisita).filter((v): v is Visita => v !== null),
+  };
+}
+
+export async function actualizarVisita(input: {
+  slotId: string;
+  accion: 'confirmar' | 'cancelar';
+}): Promise<{ ok: boolean; error?: string }> {
+  if (config.useMock) return { ok: true };
+  const response = await fetch(config.agendaUrl, {
+    method: 'POST',
+    headers: panelHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ action: input.accion, slot_id: input.slotId }),
+  });
+  const data: unknown = await response.json().catch(() => ({}));
+  const parsed = asRecord(data);
+  if (!response.ok || parsed.ok === false) {
+    return { ok: false, error: String(parsed.error ?? `HTTP ${response.status}`) };
+  }
+  return { ok: true };
 }

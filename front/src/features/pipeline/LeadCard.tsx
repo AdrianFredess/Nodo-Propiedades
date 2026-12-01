@@ -1,4 +1,6 @@
 import { useNavigate } from 'react-router-dom';
+import { formatPresupuesto } from '../../shared/lib/leadResumen';
+import { etapaLabel, normalizeEtapa } from '../../shared/lib/etapas';
 import { CanalChip } from '../../shared/ui/CanalChip';
 import { relativeTimeFrom } from '../../shared/lib/time';
 import type { Lead } from '../../shared/types/lead';
@@ -85,13 +87,15 @@ export function LeadCard({
         <span className="lead-card__dot" aria-hidden>
           ·
         </span>
-        <span>{lead.presupuesto || 'Sin presupuesto'}</span>
+        <span>{formatPresupuesto(lead.presupuesto) || 'Sin presupuesto'}</span>
       </div>
       <div className="lead-card__footer lead-card__footer--compact">
         <CanalChip canal={lead.canalOrigen} />
-        {lead.botPaused || lead.handoff ? (
-          <span className="lead-card__paused" title="Bot pausado — te toca a vos">
-            Tu turno
+        {normalizeEtapa(lead.status) !== 'abierto' ? (
+          <span className="chip chip--sm chip--stage">{etapaLabel(lead.status)}</span>
+        ) : lead.botPaused || lead.handoff || lead.temperatura === 'caliente' ? (
+          <span className="lead-card__paused" title="Matías te lo pasó">
+            Te toca a vos
           </span>
         ) : null}
         <span className="lead-card__time">

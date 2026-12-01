@@ -92,7 +92,7 @@ export function EntrevistaFlow({ onCancel, onSaved, bridgeBase, baseConfig }: Pr
 
   async function generarBorrador() {
     setBusy(true);
-    setStatus('Generando borrador…');
+    setStatus('Matías está armando su configuración con tus respuestas…');
     setErrors([]);
     try {
       const respuestas = ENTREVISTA_PREGUNTAS.map((p, i) => ({
@@ -114,14 +114,14 @@ export function EntrevistaFlow({ onCancel, onSaved, bridgeBase, baseConfig }: Pr
       };
       if (!r.ok || !j.ok || !j.draft) {
         setErrors(j.errors || (j.error ? [j.error] : ['entrevista_fallo']));
-        setStatus('No se pudo generar el borrador.');
+        setStatus('No se pudo armar la configuración. Probá de nuevo.');
         return;
       }
       setDraft(j.draft);
       setPhase('review');
       setStatus('');
     } catch {
-      setStatus('No se pudo contactar n8n (PANEL-07).');
+      setStatus('El sistema no respondió. Revisá que esté todo prendido y probá de nuevo.');
     } finally {
       setBusy(false);
     }
@@ -164,7 +164,7 @@ export function EntrevistaFlow({ onCancel, onSaved, bridgeBase, baseConfig }: Pr
       }
       onSaved('Listo. Matías responde así desde el próximo mensaje.');
     } catch {
-      setStatus('Bridge offline.');
+      setStatus('No se pudo guardar: el sistema no respondió.');
     } finally {
       setBusy(false);
     }
@@ -324,7 +324,7 @@ export function EntrevistaFlow({ onCancel, onSaved, bridgeBase, baseConfig }: Pr
         </div>
         <div className="entrevista__actions">
           <button type="button" className="btn btn--ghost" onClick={() => void generarBorrador()}>
-            Regenerar
+            Armar de nuevo
           </button>
           <button type="button" className="btn" onClick={() => void guardarBorrador()} disabled={busy}>
             Guardar
@@ -412,12 +412,12 @@ export function EntrevistaFlow({ onCancel, onSaved, bridgeBase, baseConfig }: Pr
       </div>
       {errors.length ? (
         <div className="entrevista__errors">
-          <p>No validó el JSON ({errors.join(', ')}).</p>
+          <p>La configuración que armó Matías quedó incompleta. Podés pedirle que la arme de nuevo o completarla vos.</p>
           <button type="button" className="btn btn--ghost" onClick={completarAMano}>
             Completar a mano
           </button>
           <button type="button" className="btn btn--ghost" onClick={() => void generarBorrador()}>
-            Regenerar
+            Armar de nuevo
           </button>
         </div>
       ) : null}

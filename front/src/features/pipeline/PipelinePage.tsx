@@ -1,11 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BroadcastBar } from '../broadcast/BroadcastBar';
 import { LeadCard } from './LeadCard';
-import {
-  CANAL_LABEL,
-  PIPELINE_COLUMNA_LABEL,
-} from '../../shared/lib/labels';
-import { CanalIcon } from '../../shared/ui/CanalIcon';
+import { PIPELINE_COLUMNA_LABEL } from '../../shared/lib/labels';
 import { compareLeadsByRecency } from '../../shared/lib/leadsOrder';
 import type {
   CanalOrigen,
@@ -19,6 +15,13 @@ interface PipelinePageProps {
 }
 
 const COLUMNS: PipelineColumna[] = ['frio', 'tibio', 'caliente'];
+
+const COLUMN_HINT: Record<PipelineColumna, string> = {
+  conversando: '',
+  frio: 'Recién empiezan',
+  tibio: 'Interesados',
+  caliente: 'Para llamar',
+};
 
 /** Orden de canal dentro de cada columna (mismo kanban). */
 const CHANNEL_ORDER: CanalOrigen[] = ['telegram', 'whatsapp', 'messenger'];
@@ -74,7 +77,10 @@ export function PipelinePage({ leads, unreadByLead }: PipelinePageProps) {
     <div className="pipeline-page">
       <header className="page-head page-head--compact">
         <div>
-          <h1>Pipeline</h1>
+          <h1>Clientes</h1>
+          <p className="page-head__subtitle">
+            Matías ordena a cada cliente según qué tan listo está para comprar o alquilar. Se mueven solos.
+          </p>
         </div>
       </header>
 
@@ -88,42 +94,32 @@ export function PipelinePage({ leads, unreadByLead }: PipelinePageProps) {
                 <div className="kanban__title">
                   <span className={`temp-dot temp-dot--${col}`} />
                   {PIPELINE_COLUMNA_LABEL[col]}
+                  <span className="kanban__hint">{COLUMN_HINT[col]}</span>
                 </div>
                 <span className="kanban__count">{grouped[col].length}</span>
               </div>
               <div className="kanban__scroll" role="list">
                 {blocks.length === 0 ? (
                   <div className="empty-state empty-state--compact">
-                    Sin leads
+                    Nadie por ahora
                   </div>
                 ) : (
-                  blocks.map((block) => (
-                    <div
-                      key={block.canal}
-                      className={`kanban__channel kanban__channel--${block.canal}`}
-                    >
-                      <div className="kanban__channel-label">
-                        <span className="kanban__channel-name">
-                          <CanalIcon canal={block.canal} size={14} />
-                          {CANAL_LABEL[block.canal]}
-                        </span>
-                        <span>{block.leads.length}</span>
-                      </div>
-                      {block.leads.map((lead) => {
-                        ordinal += 1;
-                        return (
-                          <LeadCard
-                            key={lead.id}
-                            lead={lead}
-                            ordinal={ordinal}
-                            selected={selectedIds.has(lead.id)}
-                            onToggleSelect={toggleSelect}
-                            unreadCount={unreadByLead?.get(lead.id) ?? 0}
-                          />
-                        );
-                      })}
-                    </div>
-                  ))
+                  blocks
+                    .flatMap((b) => b.leads)
+                    .sort(compareLeadsByRecency)
+                    .map((lead) => {
+                      ordinal += 1;
+                      return (
+                        <LeadCard
+                          key={lead.id}
+                          lead={lead}
+                          ordinal={ordinal}
+                          selected={selectedIds.has(lead.id)}
+                          onToggleSelect={toggleSelect}
+                          unreadCount={unreadByLead?.get(lead.id) ?? 0}
+                        />
+                      );
+                    })
                 )}
               </div>
             </section>

@@ -7,6 +7,34 @@ function formatUsd(n: number): string {
   );
 }
 
+/**
+ * Presupuesto legible. Entiende "USD 150.000", "150 mil", "150k", "150000".
+ * Si es en pesos (ARS, $) o no se puede leer, devuelve el texto tal cual:
+ * nunca convierte un monto en pesos a dólares.
+ */
+export function formatPresupuesto(raw: unknown): string {
+  const text = String(raw ?? '').trim();
+  if (!text) return '';
+  const lower = text.toLowerCase();
+  if (/\bars\b|pesos|\$(?!\s*usd)|\/mes/.test(lower) && !/usd|u\$s|d[oó]lar/.test(lower)) {
+    return text;
+  }
+  const m = lower.match(/(\d[\d.,]*)\s*(mil|k|m\b|millones?)?/);
+  if (!m) return text;
+  let digits = m[1];
+  // "150.000" / "150,000" = miles; "1,5" / "1.5" con sufijo = decimal.
+  if (m[2] && /^[\d]+[.,]\d{1,2}$/.test(digits)) {
+    digits = digits.replace(',', '.');
+  } else {
+    digits = digits.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.');
+  }
+  let n = Number(digits);
+  if (!Number.isFinite(n) || n <= 0) return text;
+  if (m[2] === 'mil' || m[2] === 'k') n *= 1000;
+  else if (m[2] && m[2].startsWith('m')) n *= 1_000_000;
+  return formatUsd(n);
+}
+
 export function buildLeadResumenLine(input: {
   operacion?: string;
   tipo?: string;
@@ -20,13 +48,7 @@ export function buildLeadResumenLine(input: {
   const tipo = String(input.tipo || '').trim();
   const zona = String(input.zona || '').trim();
   const urgencia = String(input.urgencia || '').trim();
-  const presupuestoRaw = input.presupuesto;
-  let presupuesto = '';
-  if (presupuestoRaw != null && String(presupuestoRaw).trim()) {
-    const n = Number(String(presupuestoRaw).replace(/[^\d.]/g, ''));
-    presupuesto =
-      Number.isFinite(n) && n > 0 ? formatUsd(n) : String(presupuestoRaw).trim();
-  }
+  const presupuesto = formatPresupuesto(input.presupuesto);
 
   const parts: string[] = [];
   if (operacion || tipo || zona) {
