@@ -37,6 +37,30 @@ function mfTipoPedido(textos) {
   return '';
 }
 
+/** Dormitorios que pidió el cliente (el último que dijo). 0 = no dijo. */
+function mfDormPedido(textos) {
+  const lista = (Array.isArray(textos) ? textos : [textos]).map((t) => mfNorm(t));
+  for (let i = lista.length - 1; i >= 0; i--) {
+    const m = lista[i].match(/\b(\d|un|una|dos|tres|cuatro)\s*(dormitorios?|dorm\.?|habitaciones?|cuartos?)\b/g);
+    if (m) {
+      const w = m[m.length - 1].split(/\s+/)[0];
+      return { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4 }[w] || Number(w) || 0;
+    }
+  }
+  return 0;
+}
+
+/** Dormitorios de la ficha: "3 dorm." → 3; "2 amb" → 1; "Monoambiente" → 0; sin dato → -1. */
+function mfDormFila(r) {
+  const t = mfNorm((r && r.tipo) || '');
+  let m = t.match(/(\d)\s*dorm/);
+  if (m) return Number(m[1]);
+  if (/monoambiente|loft/.test(t)) return 0;
+  m = t.match(/(\d)\s*amb/);
+  if (m) return Math.max(0, Number(m[1]) - 1);
+  return -1;
+}
+
 function mfOpFila(r) {
   const s = [r.precio, r.operacion, r.tipo, r.periodo, r.moneda].join(' ');
   return /\/\s*mes|\bars\b|alquiler|mensual/i.test(s) ? 'alquiler' : 'venta';
@@ -96,6 +120,7 @@ function mfCriterios(o) {
     zona: String(x.zona || '').trim(),
     op: mfOpPedida(x.operacion),
     tope: mfTope(x.presupuesto),
+    dorm: mfDormPedido(x.textos || []),
   };
 }
 
@@ -109,6 +134,10 @@ function mfEncaja(r, c, sin) {
     if (t && !t.fila.test(tipoFila)) return false;
   } else if (MF_NO_VIVIENDA.test(tipoFila)) return false;
   if (c.op && mfOpFila(r) !== c.op) return false;
+  if (c.dorm && !s.dorm) {
+    const d = mfDormFila(r);
+    if (d >= 0 && d < c.dorm) return false;
+  }
   if (c.zona && !s.zona) {
     const a = mfNorm(r.zona);
     const b = mfNorm(c.zona);
@@ -147,6 +176,7 @@ function mfElegirFichas(stock, c, max) {
     const t = MF_TIPOS.find((x) => x.key === c.tipo);
     const que = t ? t.plural : 'propiedades';
     const op = c.op === 'alquiler' ? ' en alquiler' : c.op === 'venta' ? ' a la venta' : '';
+    const dorm = c.dorm ? ' de ' + c.dorm + (c.dorm === 1 ? ' dormitorio' : ' dormitorios') : '';
     const zona = c.zona ? ' en ' + c.zona : '';
     const tope = c.tope ? ' hasta ' + mfFmtUsd(c.tope) : '';
     const conMasPlata = c.tope && rows.some((r) => mfEncaja(r, c, { tope: true }));
@@ -154,7 +184,7 @@ function mfElegirFichas(stock, c, max) {
     let oferta = 'Si querés te aviso apenas entre algo así.';
     if (conMasPlata) oferta = 'Tengo algunas un poco por encima de ese número, querés que te las pase?';
     else if (enOtraZona) oferta = 'Tengo en otras zonas cerca, querés que te muestre?';
-    sinStockTexto = 'Ahora mismo no tengo ' + que + op + zona + tope + '. ' + oferta;
+    sinStockTexto = 'Ahora mismo no tengo ' + que + dorm + op + zona + tope + '. ' + oferta;
   }
   return { ids, sinStockTexto };
 }
@@ -177,5 +207,5 @@ function mfValidarFichas(ids, validas, textoUsuario, max) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { mfZonaEnTextos, mfTipoPedido, mfCriterios, mfEncaja, mfElegirFichas, mfValidarFichas, mfPrecioUsd, mfTope };
+  module.exports = { mfDormPedido, mfDormFila, mfZonaEnTextos, mfTipoPedido, mfCriterios, mfEncaja, mfElegirFichas, mfValidarFichas, mfPrecioUsd, mfTope };
 }

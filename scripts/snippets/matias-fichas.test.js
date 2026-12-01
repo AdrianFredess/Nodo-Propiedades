@@ -71,3 +71,14 @@ test('zona nombrada, buscada en el stock', () => {
   assert.strictEqual(F.mfZonaEnTextos(st, ['algo en luján?']), 'Lujan de Cuyo');
   assert.strictEqual(F.mfZonaEnTextos(st, ['hola, vivo en mendoza']), '');
 });
+
+test('dormitorios', () => {
+  assert.strictEqual(F.mfDormPedido(['busco depto', 'de 2 dormitorios hasta 90 mil']), 2);
+  assert.strictEqual(F.mfDormPedido(['algo de tres habitaciones']), 3);
+  assert.strictEqual(F.mfDormPedido(['depto en godoy cruz']), 0);
+  assert.strictEqual(F.mfDormFila({ tipo: 'Departamento 2 dorm.' }), 2);
+  assert.strictEqual(F.mfDormFila({ tipo: 'Departamento 2 amb' }), 1);
+  assert.strictEqual(F.mfDormFila({ tipo: 'Galpon 240m2' }), -1);
+  const c = F.mfCriterios({ textos: ['depto de 2 dormitorios en godoy cruz para comprar, hasta 90 mil'], zona: 'Godoy Cruz', operacion: 'compra', presupuesto: 90000 });
+  assert.deepStrictEqual(F.mfElegirFichas(STOCK, c).ids, ['MZA-034', 'MZA-033']);
+});
