@@ -68,6 +68,7 @@ function frasesNaturales(texto) {
   return String(texto || '')
     .replace(/\bte pueden cerrar\b/gi, 'te pueden interesar')
     .replace(/\b(unas|algunas|varias|un par de) estas\b/gi, '$1 opciones')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
     .replace(/\bpegan con lo que pediste\b/gi, 'van con lo que pediste')
     .replace(/\by vemos visita\b/gi, 'y coordinamos una visita')
     .replace(/\bvemos visita\b/gi, 'coordinamos una visita')
@@ -153,7 +154,7 @@ function fichasUltimoTurno(historial, textoActual) {
     const r = rol(arr[i]);
     if (r !== 'assistant' && r !== 'bot') continue;
     const f = arr[i].fichas;
-    return Array.isArray(f) ? f.map((x) => String(x).toUpperCase()) : [];
+    if (Array.isArray(f) && f.length) return f.map((x) => String(x).toUpperCase());
   }
   return [];
 }

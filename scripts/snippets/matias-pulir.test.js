@@ -159,3 +159,17 @@ test('intro: exclamación en el medio', () => {
 test('"unas estas" de la librería vieja', () => {
   assert.strictEqual(P.pulirSalidaMatias('Genial, te paso unas estas en Godoy Cruz', {}), 'Genial, te paso unas opciones en Godoy Cruz');
 });
+
+test('no reenvía fichas aunque en el medio haya una respuesta sin fichas', () => {
+  const h = [
+    { role: 'user', content: 'depto en godoy cruz' },
+    { role: 'assistant', content: 'Mirá estas', fichas: ['MZA-021', 'MZA-033'] },
+    { role: 'user', content: 'hasta 90 mil' },
+    { role: 'assistant', content: 'Esas entran justo' },
+  ];
+  assert.deepStrictEqual(P.fichasUltimoTurno(h, 'a ver'), ['MZA-021', 'MZA-033']);
+});
+
+test('sin negritas de markdown', () => {
+  assert.strictEqual(P.pulirSalidaMatias('Tengo un **depto** lindo', {}), 'Tengo un depto lindo');
+});
