@@ -70,7 +70,8 @@ if (!bloques) {
     '<p class="empty">Por ahora no quedan horarios libres. Escribinos por el chat y te ofrecemos otro día.</p>';
 }
 
-const action = 'https://deranged-defile-comrade.ngrok-free.dev/webhook/cita-submit';
+// Relativo: funciona igual abierto desde localhost o desde el dominio público.
+const action = '/webhook/cita-submit';
 const html = `<!DOCTYPE html>
 <html lang="es"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -98,6 +99,7 @@ p.lead{margin:0 0 18px;color:var(--muted);line-height:1.5}
 label.f{display:block;font-size:.85rem;margin:14px 0 6px;font-weight:700}
 input.t,textarea{width:100%;padding:12px 13px;border:1px solid #d3cfc3;border-radius:12px;font:inherit;background:#fff}
 button{margin-top:20px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;font-size:1rem;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
 .empty{background:#fbf2df;border:1px solid #ecd2a0;border-radius:12px;padding:12px;color:#6f4a0f}
 .foot{text-align:center;color:var(--muted);font-size:.8rem;margin-top:14px}
 </style></head><body>
