@@ -1,0 +1,166 @@
+/* mvp-10: pulido final de lo que manda Matías (ortografía, presentación, frases de plantilla). */
+
+/**
+ * Pone las tildes que faltan en palabras frecuentes del chat. Nunca saca tildes.
+ * No toca links, mails ni ids de propiedades. Los casos ambiguos (que/como/esta)
+ * solo se acentúan en patrones de pregunta claros.
+ */
+function acentuarChat(texto) {
+  const src = String(texto || '');
+  if (!src.trim()) return src;
+  const slots = [];
+  let t = src.replace(/https?:\/\/\S+|[\w.+-]+@[\w-]+\.[\w.]+|\bMZA-\d{3}\b/gi, (m) => {
+    slots.push(m);
+    return '\u0000' + (slots.length - 1) + '\u0000';
+  });
+  const L = 'A-Za-zÁÉÍÓÚÜÑáéíóúüñ';
+  const word = (w, rep) => {
+    const re = new RegExp('(^|[^' + L + '])(' + w + ')(?=[^' + L + ']|$)', 'gi');
+    t = t.replace(re, (m0, pre, hit) => {
+      const out = hit[0] === hit[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep;
+      return pre + out;
+    });
+  };
+  const DIC = {
+    matias: 'matías', tenes: 'tenés', queres: 'querés', preferis: 'preferís', podes: 'podés',
+    sabes: 'sabés', buscas: 'buscás', necesitas: 'necesitás', pensas: 'pensás', manejas: 'manejás',
+    decis: 'decís', venis: 'venís', estes: 'estés', estan: 'están', aca: 'acá', ahi: 'ahí',
+    alla: 'allá', asi: 'así', aqui: 'aquí', mas: 'más', tambien: 'también', ademas: 'además',
+    despues: 'después', todavia: 'todavía', segun: 'según', busqueda: 'búsqueda', dia: 'día',
+    dias: 'días', ultima: 'última', ultimas: 'últimas', ultimo: 'último', ultimos: 'últimos',
+    numero: 'número', telefono: 'teléfono', informacion: 'información', ubicacion: 'ubicación',
+    opcion: 'opción', operacion: 'operación', financiacion: 'financiación', credito: 'crédito',
+    rapido: 'rápido', facil: 'fácil', comodo: 'cómodo', comoda: 'cómoda', minimo: 'mínimo',
+    maximo: 'máximo', proximo: 'próximo', proxima: 'próxima', jardin: 'jardín', balcon: 'balcón',
+    habitacion: 'habitación', habitaciones: 'habitaciones', podria: 'podría', seria: 'sería',
+    gustaria: 'gustaría', queria: 'quería', tendria: 'tendría', quiza: 'quizá', quizas: 'quizás',
+    perdon: 'perdón', cortó: 'cortó', corto: 'corto', repetis: 'repetís', trabo: 'trabó',
+    maipu: 'Maipú', lujan: 'Luján', guaymallen: 'Guaymallén', tupungato: 'Tupungato',
+    codigo: 'código', pagina: 'página', unico: 'único', unica: 'única', practico: 'práctico',
+    tipico: 'típico', bárbaro: 'bárbaro', barbaro: 'bárbaro', genial: 'genial', mudas: 'mudás',
+    escribi: 'escribí', avisa: 'avisá', fijate: 'fijate',
+  };
+  for (const [k, v] of Object.entries(DIC)) {
+    if (k !== v.toLowerCase()) word(k, v);
+  }
+  // "está" (verbo) en patrones claros.
+  t = t.replace(/\b([Ee])sta(?= (disponible|reservad|vendid|alquilad|ubicad|a estrenar|cerca|lejos|libre|buen[ií]sim|impecable|nuev))/g, (m, e) => (e === 'E' ? 'Está' : 'está'));
+  // "él" pronombre ("El te escribe", "te atiende el.").
+  t = t.replace(/(^|[.!?\n]\s*)El(?= te (escribe|llama|confirma|atiende|contacta))/g, '$1Él');
+  t = t.replace(/\b(atiende|escribe|llama|confirma|contacta) el(?=[.!?]|$)/g, '$1 él');
+  // "Mira" imperativo al empezar una frase o antes de "estas/esta/esto".
+  t = t.replace(/(^|[.!?\n]\s*)Mira\b/g, '$1Mirá').replace(/\bmira(?= (estas|esta|esto|esta opci|las|los))/gi, (m) => (m[0] === 'M' ? 'Mirá' : 'mirá'));
+  // "cual" interrogativo (no "el cual / la cual").
+  t = t.replace(new RegExp('(^|[^' + L + '])(?<!(el|la|lo|los|las) )(cual)(?=[^' + L + ']|$)', 'gi'), (m0, pre, _a, hit) => pre + (hit[0] === 'C' ? 'Cuál' : 'cuál'));
+  // "qué" / "cómo" / "cuánto" en preguntas claras.
+  t = t.replace(/\b([Ee]n|[Pp]or|[Dd]e|[Aa]) que(?= [^.!?\n]*\?)/g, (m, prep) => prep + ' qué');
+  t = t.replace(/(^|[.!?\n,]\s*)([Qq])ue(?= (zona|tipo|presupuesto|d[ií]a|horario|barrio|te parece|opin|onda|busc|necesit|pens|ten[eé]s|quer[eé]s|prefer|operaci))/g, (m, pre, q) => pre + (q === 'Q' ? 'Qué' : 'qué'));
+  t = t.replace(/\b(repet[ií]s|dec[ií]s|contame|decime|sab[eé]s|me dec[ií]s) que(?= (necesit|busc|quer|prefer|ten[eé]s))/gi, '$1 qué');
+  t = t.replace(/(^|[.!?\n,]\s*)([Cc])omo(?= (est[aá]s|and[aá]s|te (puedo|ayudo)|quer[eé]s|prefer|lo|la|le|seguimos|va)\b[^.!?\n]*\?)/g, (m, pre, c) => pre + (c === 'C' ? 'Cómo' : 'cómo'));
+  t = t.replace(/(^|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ])([Cc])uant([oa]s?)(?=[^.!?\n]*\?)/g, (m, pre, c, r) => pre + (c === 'C' ? 'Cuánt' : 'cuánt') + r);
+  return t.replace(/\u0000(\d+)\u0000/g, (_, n) => slots[Number(n)] || '');
+}
+
+/** Frases de plantilla que suenan raras → castellano natural. */
+function frasesNaturales(texto) {
+  return String(texto || '')
+    .replace(/\bte pueden cerrar\b/gi, 'te pueden interesar')
+    .replace(/\bpegan con lo que pediste\b/gi, 'van con lo que pediste')
+    .replace(/\by vemos visita\b/gi, 'y coordinamos una visita')
+    .replace(/\bvemos visita\b/gi, 'coordinamos una visita')
+    .replace(/^Con ese toque\b/i, 'Con ese presupuesto')
+    .replace(/\bte copa\b/gi, 'te gusta')
+    .replace(/\bse corto un toque\b/gi, 'se cortó un momento')
+    .replace(/^(lo siento|lamentablemente),?\s+([a-záéíóúñ])/i, (m, _x, c) => c.toUpperCase())
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/**
+ * Saca la presentación ("Hola, soy Matías de Nodo Propiedades. ¿En qué puedo ayudarte?")
+ * cuando ya no es el primer mensaje de Matías, y el "En qué puedo ayudarte?" cuando
+ * después viene la respuesta de verdad. Si no queda nada, devuelve el texto original.
+ */
+function sinPresentacionRepetida(texto, yaSePresento) {
+  const src = String(texto || '').trim();
+  if (!src) return src;
+  const AYUDA = /\s*(en qu[eé] (te )?(puedo ayudar(te)?|ayudo|te puedo ayudar)|c[oó]mo te (puedo ayudar|ayudo))[?.!]?/i;
+  let t = src;
+  if (yaSePresento) {
+    t = t.replace(/^(hola|buenas( noches| tardes)?|buen d[ií]a)?[,!.\s]*soy mat[ií]as( de nodo propiedades)?[.!,]?/i, '');
+    t = t.replace(new RegExp('^' + AYUDA.source, 'i'), '');
+  } else {
+    const m = t.match(new RegExp('^((?:hola|buenas(?: noches| tardes)?|buen d[ií]a)?[,!.\\s]*soy mat[ií]as(?: de nodo propiedades)?[.!,]?)' + AYUDA.source + '\\s+(\\S[\\s\\S]*)$', 'i'));
+    if (m) t = m[1].replace(/[,]$/, '.') + ' ' + m[m.length - 1];
+  }
+  t = t.replace(/^[,.;\s]+/, '').trim();
+  if (!t) return src;
+  return t[0].toUpperCase() + t.slice(1);
+}
+
+const FUERA_DE_MENDOZA =
+  /\b(buenos aires|caba|capital federal|gba|la plata|mar del plata|c[oó]rdoba|rosario|santa fe|neuqu[eé]n|bariloche|san juan|san luis|salta|jujuy|tucum[aá]n|la pampa|santa rosa|r[ií]o negro|chubut|entre r[ií]os|misiones|corrientes|chaco|formosa|santiago del estero|catamarca|la rioja|santa cruz|tierra del fuego|ushuaia|uruguay|chile|montevideo|santiago de chile)\b/i;
+
+/** Si el cliente pide otra provincia y la respuesta no lo aclara, se aclara primero. */
+function aclararZonaFuera(texto, textoUsuario) {
+  const t = String(texto || '').trim();
+  const m = String(textoUsuario || '').match(FUERA_DE_MENDOZA);
+  if (!m || /mendoza/i.test(t)) return t;
+  const lugar = m[0].replace(/(^|\s)\S/g, (x) => x.toUpperCase()).replace(/^Caba$/, 'CABA');
+  const nota = 'Por ahora trabajamos solo en el Gran Mendoza, no tenemos propiedades en ' + lugar + '.';
+  if (!t) return nota;
+  // Si arranca con la presentación, la nota va después de ella.
+  const intro = t.match(/^((?:hola|buenas(?: noches| tardes)?|buen d[ií]a)[^.!?\n]{0,60}?soy mat[ií]as[^.!?\n]{0,40}[.!])\s*/i);
+  if (intro) return intro[1] + ' ' + nota + (t.slice(intro[0].length) ? ' ' + t.slice(intro[0].length) : '');
+  return nota + ' ' + t;
+}
+
+function pulirSalidaMatias(texto, opts) {
+  const o = opts || {};
+  let t = String(texto || '');
+  if (!t.trim()) return t;
+  t = t.replace(/(^|\n)\s*(-{3,}|\*{3,}|_{3,})\s*(?=\n|$)/g, '$1').replace(/\s+(-{3,}|\*{3,})\s*$/g, '').trim();
+  t = sinPresentacionRepetida(t, Boolean(o.yaSePresento));
+  if (o.textoUsuario) t = aclararZonaFuera(t, o.textoUsuario);
+  t = frasesNaturales(t);
+  t = acentuarChat(t);
+  return t;
+}
+
+/**
+ * Ids de las fichas del mensaje ANTERIOR de Matías (no del de este turno).
+ * El bot procesa el mismo mensaje dos veces (respuesta y clasificador) y el historial
+ * puede traer ya la respuesta de este turno: se busca la de antes del mensaje actual.
+ */
+function fichasUltimoTurno(historial, textoActual) {
+  const arr = Array.isArray(historial) ? historial : [];
+  const rol = (h) => String((h && h.role) || '').toLowerCase();
+  const cur = String(textoActual == null ? '' : textoActual).trim();
+  let u = arr.length;
+  if (cur) {
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const r = rol(arr[i]);
+      if (r === 'user' || r === 'cliente') {
+        if (String(arr[i].content || arr[i].texto || '').trim() === cur) u = i;
+        break;
+      }
+    }
+  }
+  for (let i = u - 1; i >= 0; i--) {
+    const r = rol(arr[i]);
+    if (r !== 'assistant' && r !== 'bot') continue;
+    const f = arr[i].fichas;
+    return Array.isArray(f) ? f.map((x) => String(x).toUpperCase()) : [];
+  }
+  return [];
+}
+
+function mismasFichas(a, b) {
+  if (!a.length || a.length !== b.length) return false;
+  const s = new Set(a.map((x) => String(x).toUpperCase()));
+  return b.every((x) => s.has(String(x).toUpperCase()));
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { acentuarChat, frasesNaturales, sinPresentacionRepetida, pulirSalidaMatias, fichasUltimoTurno, mismasFichas, aclararZonaFuera };
+}

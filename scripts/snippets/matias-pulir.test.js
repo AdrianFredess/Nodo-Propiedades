@@ -1,0 +1,117 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const P = require('./matias-pulir');
+
+test('pone tildes en palabras frecuentes', () => {
+  assert.strictEqual(
+    P.acentuarChat('Buenas, soy Matias de Nodo Propiedades. En que puedo ayudarte?'),
+    'Buenas, soy Matías de Nodo Propiedades. En qué puedo ayudarte?',
+  );
+  assert.strictEqual(
+    P.acentuarChat('Tenes algo pensado de zona o presupuesto aca o preferis que te muestre opciones?'),
+    'Tenés algo pensado de zona o presupuesto acá o preferís que te muestre opciones?',
+  );
+  assert.strictEqual(P.acentuarChat('Decime cual te interesa'), 'Decime cuál te interesa');
+  assert.strictEqual(P.acentuarChat('Mira estas'), 'Mirá estas');
+  assert.strictEqual(P.acentuarChat('Que zona te queda mejor?'), 'Qué zona te queda mejor?');
+  assert.strictEqual(P.acentuarChat('Cuantos dormitorios necesitas?'), 'Cuántos dormitorios necesitás?');
+});
+
+test('no rompe lo que ya está bien ni casos ambiguos', () => {
+  assert.strictEqual(P.acentuarChat('Mirá, ¿tenés zona?'), 'Mirá, ¿tenés zona?');
+  assert.strictEqual(P.acentuarChat('Te paso las que mejor encajan'), 'Te paso las que mejor encajan');
+  assert.strictEqual(P.acentuarChat('Es la casa que estas buscando'), 'Es la casa que estas buscando');
+  assert.strictEqual(P.acentuarChat('la cual tiene pileta'), 'la cual tiene pileta');
+});
+
+test('no toca links ni ids', () => {
+  const s = 'Mira MZA-031: https://x.ngrok.dev/webhook/cita-form?nombre=Matias&zona=aca';
+  assert.strictEqual(P.acentuarChat(s), 'Mirá MZA-031: https://x.ngrok.dev/webhook/cita-form?nombre=Matias&zona=aca');
+});
+
+test('no se presenta de nuevo a mitad de la charla', () => {
+  assert.strictEqual(
+    P.sinPresentacionRepetida(
+      'Buenas, soy Matias de Nodo Propiedades. En que puedo ayudarte? Eso de Buenos Aires no es nuestro foco, trabajamos solo en Mendoza.',
+      true,
+    ),
+    'Eso de Buenos Aires no es nuestro foco, trabajamos solo en Mendoza.',
+  );
+});
+
+test('primer mensaje: presentación sí, "en qué puedo ayudarte" antes de la respuesta no', () => {
+  assert.strictEqual(
+    P.sinPresentacionRepetida('Hola, soy Matías de Nodo Propiedades. En qué puedo ayudarte? Trabajamos solo en Mendoza.', false),
+    'Hola, soy Matías de Nodo Propiedades. Trabajamos solo en Mendoza.',
+  );
+  assert.strictEqual(
+    P.sinPresentacionRepetida('Hola, soy Matías de Nodo Propiedades. En qué puedo ayudarte?', false),
+    'Hola, soy Matías de Nodo Propiedades. En qué puedo ayudarte?',
+  );
+});
+
+test('si sacar la presentación deja vacío, queda el original', () => {
+  assert.strictEqual(P.sinPresentacionRepetida('Hola, soy Matias de Nodo Propiedades.', true), 'Hola, soy Matias de Nodo Propiedades.');
+});
+
+test('frases de plantilla raras', () => {
+  assert.strictEqual(P.pulirSalidaMatias('Mira, estas te pueden cerrar', {}), 'Mirá, estas te pueden interesar');
+  assert.strictEqual(P.pulirSalidaMatias('Decime cual te interesa y vemos visita', {}), 'Decime cuál te interesa y coordinamos una visita');
+  assert.strictEqual(P.pulirSalidaMatias('Lo siento, solo trabajamos en Mendoza.', {}), 'Solo trabajamos en Mendoza.');
+  assert.strictEqual(P.pulirSalidaMatias('Perdon, se corto un toque. Me repetis que necesitas?', {}), 'Perdón, se cortó un momento. Me repetís qué necesitás?');
+});
+
+test('fichas del último turno', () => {
+  const h = [
+    { role: 'user', content: 'mandame opciones' },
+    { role: 'assistant', content: 'Mirá estas', fichas: ['MZA-017', 'MZA-020'] },
+    { role: 'user', content: 'a ver' },
+  ];
+  assert.deepStrictEqual(P.fichasUltimoTurno(h), ['MZA-017', 'MZA-020']);
+  assert.ok(P.mismasFichas(['MZA-020', 'mza-017'], ['MZA-017', 'MZA-020']));
+  assert.ok(!P.mismasFichas(['MZA-020'], ['MZA-017', 'MZA-020']));
+  assert.deepStrictEqual(P.fichasUltimoTurno([{ role: 'assistant', content: 'hola' }]), []);
+});
+
+test('está y él', () => {
+  assert.strictEqual(P.acentuarChat('Esa ya no esta disponible.'), 'Esa ya no está disponible.');
+  assert.strictEqual(P.acentuarChat('El te escribe por aca.'), 'Él te escribe por acá.');
+  assert.strictEqual(P.acentuarChat('Cualquier duda escribi y te atiende el.'), 'Cualquier duda escribí y te atiende él.');
+  assert.strictEqual(P.acentuarChat('Mirá esta casa'), 'Mirá esta casa');
+});
+
+test('fichas: ignora la respuesta de este mismo turno', () => {
+  const h = [
+    { role: 'user', content: 'hola' },
+    { role: 'assistant', content: 'Hola, soy Matías' },
+    { role: 'user', content: 'mandame opciones' },
+    { role: 'assistant', content: 'Mirá estas', fichas: ['MZA-017'] },
+  ];
+  // segunda pasada del mismo mensaje: el turno anterior no tenía fichas
+  assert.deepStrictEqual(P.fichasUltimoTurno(h, 'mandame opciones'), []);
+  // mensaje nuevo "a ver" (todavía no está en el historial): el anterior sí tenía
+  assert.deepStrictEqual(P.fichasUltimoTurno(h, 'a ver'), ['MZA-017']);
+  // "a ver" ya agregado al historial
+  assert.deepStrictEqual(P.fichasUltimoTurno([...h, { role: 'user', content: 'a ver' }], 'a ver'), ['MZA-017']);
+});
+
+test('separadores y zona fuera de Mendoza', () => {
+  assert.strictEqual(P.pulirSalidaMatias('Tenés algo pensado? ---', {}), 'Tenés algo pensado?');
+  assert.strictEqual(
+    P.pulirSalidaMatias('Tenés algo pensado de zona?', { textoUsuario: 'hola, tenes deptos por buenos aires?', yaSePresento: true }),
+    'Por ahora trabajamos solo en el Gran Mendoza, no tenemos propiedades en Buenos Aires. Tenés algo pensado de zona?',
+  );
+  assert.strictEqual(
+    P.pulirSalidaMatias('Trabajamos solo en Mendoza. Te muestro?', { textoUsuario: 'algo en cordoba?' }),
+    'Trabajamos solo en Mendoza. Te muestro?',
+  );
+  assert.strictEqual(P.aclararZonaFuera('Dale', 'busco en godoy cruz'), 'Dale');
+});
+
+test('aviso de zona después de la presentación', () => {
+  assert.strictEqual(
+    P.aclararZonaFuera('Buenas, soy Matías de Nodo Propiedades. Tenés algo pensado?', 'hola, tenes deptos por buenos aires?'),
+    'Buenas, soy Matías de Nodo Propiedades. Por ahora trabajamos solo en el Gran Mendoza, no tenemos propiedades en Buenos Aires. Tenés algo pensado?',
+  );
+});
