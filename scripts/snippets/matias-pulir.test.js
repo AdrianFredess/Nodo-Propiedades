@@ -115,3 +115,43 @@ test('aviso de zona después de la presentación', () => {
     'Buenas, soy Matías de Nodo Propiedades. Por ahora trabajamos solo en el Gran Mendoza, no tenemos propiedades en Buenos Aires. Tenés algo pensado?',
   );
 });
+
+test('intro del modelo', () => {
+  assert.strictEqual(
+    P.introDelModelo('¡Genial! Tengo varias opciones en Godoy Cruz que pueden interesarte. ###MOSTRAR_PROPIEDADES### ["MZA-017"] ###FIN### Cual te copa más?'),
+    'Genial, tengo varias opciones en Godoy Cruz que pueden interesarte.',
+  );
+  assert.strictEqual(P.introDelModelo('Tengo una a USD 139.000 ###MOSTRAR_PROPIEDADES###'), '');
+  assert.strictEqual(P.introDelModelo('Cual te gusta? ###MOSTRAR_PROPIEDADES###'), '');
+  assert.strictEqual(P.introDelModelo('Hola, sin fichas'), '');
+  assert.strictEqual(
+    P.introDelModelo('Te paso tres opciones que encajan con lo que buscás. ###MOSTRAR_PROPIEDADES###', 'Te paso tres opciones que encajan con lo que buscás.'),
+    '',
+  );
+});
+
+test('fichas dentro del presupuesto', () => {
+  const rows = [
+    { id: 'MZA-033', precio: '84000 USD' },
+    { id: 'MZA-034', precio: 'USD 89.500' },
+    { id: 'MZA-004', precio: '98500 USD' },
+  ];
+  assert.deepStrictEqual(P.filtrarPorPresupuesto(['MZA-034', 'MZA-033', 'MZA-004'], rows, '90000'), ['MZA-034', 'MZA-033']);
+  assert.deepStrictEqual(P.filtrarPorPresupuesto(['MZA-034', 'MZA-033', 'MZA-004'], rows, '90 mil'), ['MZA-034', 'MZA-033']);
+  assert.deepStrictEqual(P.filtrarPorPresupuesto(['MZA-004'], rows, '50000'), ['MZA-004']);
+  assert.deepStrictEqual(P.filtrarPorPresupuesto(['MZA-004'], rows, ''), ['MZA-004']);
+  assert.deepStrictEqual(P.filtrarPorPresupuesto(['MZA-004'], rows, 'ARS 650.000/mes'), ['MZA-004']);
+});
+
+test('zonas con mayúscula y sin cantidades en la intro', () => {
+  assert.strictEqual(P.acentuarChat('En godoy cruz mira estas'), 'En Godoy Cruz mirá estas');
+  assert.strictEqual(P.acentuarChat('casa en chacras de coria y lujan de cuyo'), 'casa en Chacras de Coria y Luján de Cuyo');
+  assert.strictEqual(P.introDelModelo('Te paso tres opciones que encajan. ###MOSTRAR_PROPIEDADES###'), '');
+});
+
+test('intro: exclamación en el medio', () => {
+  assert.strictEqual(
+    P.introDelModelo('¡Listo! Acá tenés algunas opciones que encajan con lo que buscás. ###MOSTRAR_PROPIEDADES###'),
+    'Listo, acá tenés algunas opciones que encajan con lo que buscás.',
+  );
+});

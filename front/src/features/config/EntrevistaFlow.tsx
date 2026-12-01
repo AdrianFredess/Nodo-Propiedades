@@ -143,7 +143,6 @@ export function EntrevistaFlow({ onCancel, onSaved, bridgeBase, baseConfig }: Pr
       tono: draft.tono,
       inmobiliaria_nombre: draft.inmobiliaria_nombre,
       asesor_nombre: draft.asesor_nombre,
-      vendedor_nombre: draft.asesor_nombre,
       zonas: draft.zonas,
       operaciones: draft.operaciones,
       guias: draft.guias.filter((g) => g.texto.trim()),

@@ -37,11 +37,13 @@ function acentuarChat(texto) {
     perdon: 'perdón', cortó: 'cortó', corto: 'corto', repetis: 'repetís', trabo: 'trabó',
     maipu: 'Maipú', lujan: 'Luján', guaymallen: 'Guaymallén', tupungato: 'Tupungato',
     codigo: 'código', pagina: 'página', unico: 'único', unica: 'única', practico: 'práctico',
-    tipico: 'típico', bárbaro: 'bárbaro', barbaro: 'bárbaro', genial: 'genial', mudas: 'mudás',
+    tipico: 'típico', 'godoy cruz': 'Godoy Cruz', 'chacras de coria': 'Chacras de Coria', chacras: 'Chacras',
+    'las heras': 'Las Heras', 'de cuyo': 'de Cuyo', mendoza: 'Mendoza', 'san rafael': 'San Rafael',
+    tunuyan: 'Tunuyán', 'san martin': 'San Martín', 'vistalba': 'Vistalba', 'dorrego': 'Dorrego', bárbaro: 'bárbaro', barbaro: 'bárbaro', genial: 'genial', mudas: 'mudás',
     escribi: 'escribí', avisa: 'avisá', fijate: 'fijate',
   };
   for (const [k, v] of Object.entries(DIC)) {
-    if (k !== v.toLowerCase()) word(k, v);
+    if (k !== v) word(k, v);
   }
   // "está" (verbo) en patrones claros.
   t = t.replace(/\b([Ee])sta(?= (disponible|reservad|vendid|alquilad|ubicad|a estrenar|cerca|lejos|libre|buen[ií]sim|impecable|nuev))/g, (m, e) => (e === 'E' ? 'Está' : 'está'));
@@ -161,6 +163,70 @@ function mismasFichas(a, b) {
   return b.every((x) => s.has(String(x).toUpperCase()));
 }
 
+/**
+ * Intro que escribió la IA antes de las fichas ("Tengo varias opciones en Godoy Cruz…").
+ * Se usa si es corta, no trae precios ni números (los precios salen solo del stock),
+ * no es una pregunta y no repite la intro anterior. Si no, devuelve ''.
+ */
+function introDelModelo(raw, introAnterior) {
+  let t = String(raw || '');
+  const corte = t.search(/###MOSTRAR_PROPIEDADES###/i);
+  if (corte < 0) return '';
+  t = t.slice(0, corte).replace(/###[^#]*###/g, ' ').replace(/[¡¿]/g, '').replace(/\s+/g, ' ').trim();
+  // solo frases afirmativas
+  t = t
+    .split(/(?<=[.!?])\s+/)
+    .filter((f) => f && !/\?$/.test(f))
+    .join(' ')
+    .trim();
+  // "Genial! Te paso…" → "Genial, te paso…" (el pulido viejo borra los "!").
+  t = t.replace(/([A-Za-zÁÉÍÓÚÑáéíóúñ])!\s+([A-ZÁÉÍÓÚÑ])/g, (m, a, b) => a + ', ' + b.toLowerCase());
+  t = t.replace(/!+$/, '.');
+  if (t.length < 8 || t.length > 200) return '';
+  if (/\d|usd|u\$s|\$|d[oó]lares|pesos/i.test(t)) return '';
+  // Sin cantidades: después se pueden sacar fichas fuera de presupuesto.
+  if (/\b(dos|tres|cuatro|cinco|un par|una sola|[uú]nica)\b/i.test(t)) return '';
+  if (/te dejo estas opciones|alguna de estas te llama|matcheen|con gusto|entiendo tu consulta/i.test(t)) return '';
+  const norm = (x) => String(x || '').toLowerCase().replace(/[^a-záéíóúñ ]/g, '').trim();
+  if (introAnterior && norm(introAnterior).startsWith(norm(t).slice(0, 30))) return '';
+  return t.replace(/:$/, '.');
+}
+
+/** Precio en USD de una fila del stock ("87000 USD", "USD 139.000"). 0 si no es en dólares. */
+function precioUsdFilaPulir(row) {
+  const p = String((row && (row.precio || row.price)) || '');
+  if (!/usd|u\$s|us\$/i.test(p)) return 0;
+  const n = Number(p.replace(/[^\d]/g, ''));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Presupuesto en USD a partir de "90000", "90 mil", "USD 150.000". 0 si no se entiende. */
+function presupuestoUsdPulir(raw) {
+  const t = String(raw || '').toLowerCase();
+  if (/ars|pesos|\/mes/.test(t)) return 0;
+  const m = t.match(/(\d[\d.,]*)\s*(mil|k)?/);
+  if (!m) return 0;
+  let n = Number(m[1].replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.'));
+  if (m[2]) n *= 1000;
+  return Number.isFinite(n) && n >= 10000 ? n : 0;
+}
+
+/**
+ * Saca las fichas que se pasan del presupuesto del cliente (con 3 % de margen).
+ * Si todas se pasan, no toca nada (la respuesta ya lo explica).
+ */
+function filtrarPorPresupuesto(ids, stockRows, presupuesto) {
+  const tope = presupuestoUsdPulir(presupuesto);
+  if (!tope || !Array.isArray(ids) || !ids.length) return ids;
+  const rows = Array.isArray(stockRows) ? stockRows : [];
+  const precio = (id) => precioUsdFilaPulir(rows.find((r) => String(r.id || '').toUpperCase() === String(id).toUpperCase()));
+  const dentro = ids.filter((id) => {
+    const p = precio(id);
+    return !p || p <= tope * 1.03;
+  });
+  return dentro.length ? dentro : ids;
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { acentuarChat, frasesNaturales, sinPresentacionRepetida, pulirSalidaMatias, fichasUltimoTurno, mismasFichas, aclararZonaFuera };
+  module.exports = { acentuarChat, frasesNaturales, sinPresentacionRepetida, pulirSalidaMatias, fichasUltimoTurno, mismasFichas, aclararZonaFuera, introDelModelo, filtrarPorPresupuesto, presupuestoUsdPulir };
 }

@@ -49,6 +49,10 @@ const GUARD =
   '} catch (eTurno) {\n' +
   '  _turnoYaGuardado = false;\n' +
   '}\n' +
+  '// Fichas dentro del presupuesto del cliente (el precio sale del stock).\n' +
+  'try {\n' +
+  "  propiedadesMostrar = filtrarPorPresupuesto(propiedadesMostrar, JSON.parse(promptData.stock_rows_json || '[]'), presupuestoDetectado);\n" +
+  '} catch (ePresu) {}\n' +
   'if (propiedadesMostrar.length && mismasFichas(propiedadesMostrar, fichasUltimoTurno(historialJson, textoUsuario))) {\n' +
   '  propiedadesMostrar = [];\n' +
   "  mensajeCierre = '';\n" +
@@ -126,6 +130,16 @@ function patchNode(node) {
         "{ role: 'assistant', content: textoAsistente, ts: tsHist, ...(propiedadesMostrar.length ? { fichas: propiedadesMostrar.slice(0, 6) } : {}) }",
       );
       changes.push('historial guarda fichas');
+    }
+    const introSig = 'function armarIntroPropiedades(presu, variantIdx, curioso) {\n';
+    const introAdd =
+      '  /* mvp-10: intro del modelo si es buena */\n' +
+      "  const _introPrev = (Array.isArray(historialJson) ? historialJson : []).filter((h) => /^(assistant|bot)$/i.test(String((h && h.role) || ''))).map((h) => String(h.content || '')).pop() || '';\n" +
+      "  const _im = typeof introDelModelo === 'function' ? introDelModelo(respuestaCompleta, _introPrev) : '';\n" +
+      '  if (_im) return _im;\n';
+    if (c.includes(introSig) && !c.includes('/* mvp-10: intro del modelo si es buena */')) {
+      c = c.replace(introSig, () => introSig + introAdd);
+      changes.push('intro de la IA cuando es buena');
     }
     const u1 = 'if (!userYaEnHistorial) {\n  historialJson.push(';
     if (c.includes(u1)) {

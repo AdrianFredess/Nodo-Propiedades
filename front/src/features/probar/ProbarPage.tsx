@@ -29,6 +29,7 @@ function derivLabel(d: string | undefined): string {
 type ChatTurn = {
   id: string;
   role: 'user' | 'bot';
+  nota?: boolean;
   text: string;
   temperatura?: string;
   derivacion?: string;
@@ -95,7 +96,9 @@ export function ProbarPage() {
         {
           id: `b-${Date.now()}`,
           role: 'bot',
-          text: String(j.respuesta || '—'),
+          text: String(j.respuesta || '').trim() ||
+            'Matías no le contesta: este cliente ya está listo para comprar o pidió una persona, así que te lo pasó a vos. En el chat real te llega el aviso al grupo Ventas.',
+          nota: !String(j.respuesta || '').trim(),
           temperatura: j.temperatura ? String(j.temperatura) : undefined,
           derivacion: j.derivacion ? String(j.derivacion) : undefined,
           motivo: j.motivo ? String(j.motivo) : undefined,
@@ -140,7 +143,7 @@ export function ProbarPage() {
               </div>
             ) : (
               turns.map((t) => (
-                <div key={t.id} className={`probar2__msg probar2__msg--${t.role}`}>
+                <div key={t.id} className={`probar2__msg probar2__msg--${t.role}${t.nota ? ' probar2__msg--nota' : ''}`}>
                   {t.text}
                 </div>
               ))

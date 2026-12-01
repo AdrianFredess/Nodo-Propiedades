@@ -1281,3 +1281,11 @@
 .config-bot__head .btn {
   margin-top: 0.9rem;
 }
+
+.probar2__msg--nota {
+  background: var(--np-hot-bg);
+  border: 1px solid var(--np-hot-line);
+  color: #7c2d12;
+  font-size: 0.86rem;
+  box-shadow: none;
+}
