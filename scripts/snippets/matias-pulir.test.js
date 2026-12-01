@@ -185,3 +185,10 @@ test('voseo y Chacras de Coria', () => {
 test('respeta los párrafos', () => {
   assert.strictEqual(P.pulirSalidaMatias('Elegí el horario acá: https://x.dev/a\n\nAdrián te confirma por acá.', {}), 'Elegí el horario acá: https://x.dev/a\n\nAdrián te confirma por acá.');
 });
+
+test('"Soy Matías, el asesor" a mitad de charla no deja "El asesor." suelto', () => {
+  assert.strictEqual(
+    P.sinPresentacionRepetida('Soy Matías, el asesor. ¿Tenés un rango de precio?', true),
+    '¿Tenés un rango de precio?',
+  );
+});

@@ -93,7 +93,7 @@ function sinPresentacionRepetida(texto, yaSePresento) {
   const AYUDA = /\s*(en qu[eé] (te )?(puedo ayudar(te)?|ayudo|te puedo ayudar)|c[oó]mo te (puedo ayudar|ayudo))[?.!]?/i;
   let t = src;
   if (yaSePresento) {
-    t = t.replace(/^(hola|buenas( noches| tardes)?|buen d[ií]a)?[,!.\s]*soy mat[ií]as( de nodo propiedades)?[.!,]?/i, '');
+    t = t.replace(/^(hola|buenas( noches| tardes)?|buen d[ií]a)?[,!.\s]*soy mat[ií]as(,? (el |tu )?asesor)?( de nodo propiedades)?[.!,]?/i, '');
     t = t.replace(new RegExp('^' + AYUDA.source, 'i'), '');
   } else {
     const m = t.match(new RegExp('^((?:hola|buenas(?: noches| tardes)?|buen d[ií]a)?[,!.\\s]*soy mat[ií]as(?: de nodo propiedades)?[.!,]?)' + AYUDA.source + '\\s+(\\S[\\s\\S]*)$', 'i'));
