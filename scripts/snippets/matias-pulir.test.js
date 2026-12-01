@@ -173,3 +173,11 @@ test('no reenvía fichas aunque en el medio haya una respuesta sin fichas', () =
 test('sin negritas de markdown', () => {
   assert.strictEqual(P.pulirSalidaMatias('Tengo un **depto** lindo', {}), 'Tengo un depto lindo');
 });
+
+test('voseo y Chacras de Coria', () => {
+  assert.strictEqual(
+    P.pulirSalidaMatias('Tenés algún rango o prefieres que te muestre opciones en Chacras de Coría?', {}),
+    'Tenés algún rango o preferís que te muestre opciones en Chacras de Coria?',
+  );
+  assert.strictEqual(P.pulirSalidaMatias('Quieres verla?', {}), 'Querés verla?');
+});

@@ -63,3 +63,11 @@ test('validar las de la IA', () => {
   assert.deepStrictEqual(F.mfValidarFichas(['MZA-030'], validas, 'contame de la MZA-030'), ['MZA-030']);
   assert.deepStrictEqual(F.mfValidarFichas(['MZA-017'], [], ''), []);
 });
+
+test('zona nombrada, buscada en el stock', () => {
+  const st = [{ zona: 'Chacras de Coria' }, { zona: 'Las Heras' }, { zona: 'Lujan de Cuyo' }, { zona: 'Godoy Cruz' }, { zona: 'Capital Mendoza' }];
+  assert.strictEqual(F.mfZonaEnTextos(st, ['buenas! busco casa para comprar en chacras de coria', 'tengo hasta 150 mil']), 'Chacras de Coria');
+  assert.strictEqual(F.mfZonaEnTextos(st, ['busco en chacras', 'mejor algo en las heras']), 'Las Heras');
+  assert.strictEqual(F.mfZonaEnTextos(st, ['algo en luján?']), 'Lujan de Cuyo');
+  assert.strictEqual(F.mfZonaEnTextos(st, ['hola, vivo en mendoza']), '');
+});

@@ -67,6 +67,28 @@ function mfTope(presupuesto) {
   return Number.isFinite(n) && n >= 10000 ? n : 0;
 }
 
+const MF_ZONA_STOP = ['las', 'los', 'san', 'el', 'la', 'de', 'del', 'gran'];
+
+/**
+ * Zona que nombró el cliente, buscada entre las zonas del stock (la última que mencionó).
+ * "chacras" → "Chacras de Coria", "heras" → "Las Heras", "lujan" → "Lujan de Cuyo".
+ */
+function mfZonaEnTextos(stock, textos) {
+  const zonas = Array.from(new Set((Array.isArray(stock) ? stock : []).map((r) => String((r && r.zona) || '').trim()).filter(Boolean)));
+  const lista = (Array.isArray(textos) ? textos : [textos]).map((t) => mfNorm(t));
+  for (let i = lista.length - 1; i >= 0; i--) {
+    let mejor = null;
+    for (const z of zonas) {
+      const n = mfNorm(z);
+      const clave = n.split(/\s+/).find((w) => w.length >= 4 && !MF_ZONA_STOP.includes(w)) || n;
+      const pos = Math.max(lista[i].lastIndexOf(n), new RegExp('\\b' + clave + '\\b').test(lista[i]) ? lista[i].lastIndexOf(clave) : -1);
+      if (pos >= 0 && (!mejor || pos > mejor.pos || (pos === mejor.pos && n.length > mejor.n.length))) mejor = { z, n, pos };
+    }
+    if (mejor) return mejor.z;
+  }
+  return '';
+}
+
 function mfCriterios(o) {
   const x = o || {};
   return {
@@ -155,5 +177,5 @@ function mfValidarFichas(ids, validas, textoUsuario, max) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { mfTipoPedido, mfCriterios, mfEncaja, mfElegirFichas, mfValidarFichas, mfPrecioUsd, mfTope };
+  module.exports = { mfZonaEnTextos, mfTipoPedido, mfCriterios, mfEncaja, mfElegirFichas, mfValidarFichas, mfPrecioUsd, mfTope };
 }

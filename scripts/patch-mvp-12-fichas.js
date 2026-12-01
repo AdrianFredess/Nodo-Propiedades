@@ -168,10 +168,16 @@ async function save(key, wf) {
   for (const k of ['saveDataSuccessExecution', 'saveDataErrorExecution']) if (wf.settings?.[k]) settings[k] = wf.settings[k];
   const body = { name: wf.name, nodes: wf.nodes, connections: wf.connections, settings };
   await request('POST', `/api/v1/workflows/${wf.id}/deactivate`, key);
-  const put = await request('PUT', `/api/v1/workflows/${wf.id}`, key, body);
-  const act = await request('POST', `/api/v1/workflows/${wf.id}/activate`, key);
+  let put;
+  try {
+    put = await request('PUT', `/api/v1/workflows/${wf.id}`, key, body);
+  } finally {
+    // Siempre se vuelve a activar (si no, Telegram responde 404 y el bot queda mudo).
+    let act = await request('POST', `/api/v1/workflows/${wf.id}/activate`, key);
+    if (act.status >= 400) act = await request('POST', `/api/v1/workflows/${wf.id}/activate`, key);
+    if (act.status >= 400) throw new Error('No se pudo reactivar: ' + act.raw.slice(0, 200));
+  }
   if (put.status >= 400) throw new Error(put.raw.slice(0, 400));
-  if (act.status >= 400) throw new Error('No se pudo reactivar: ' + act.raw.slice(0, 200));
 }
 
 if (require.main === module) {

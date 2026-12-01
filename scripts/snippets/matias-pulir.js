@@ -69,6 +69,7 @@ function frasesNaturales(texto) {
     .replace(/\bte pueden cerrar\b/gi, 'te pueden interesar')
     .replace(/\b(unas|algunas|varias|un par de) estas\b/gi, '$1 opciones')
     .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/\b(prefieres|quieres|tienes|puedes|deseas|necesitas|buscas)\b/gi, (w) => { const v = { prefieres: 'preferís', quieres: 'querés', tienes: 'tenés', puedes: 'podés', deseas: 'querés', necesitas: 'necesitás', buscas: 'buscás' }[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? v[0].toUpperCase() + v.slice(1) : v; })
     .replace(/\bpegan con lo que pediste\b/gi, 'van con lo que pediste')
     .replace(/\by vemos visita\b/gi, 'y coordinamos una visita')
     .replace(/\bvemos visita\b/gi, 'coordinamos una visita')
@@ -128,6 +129,7 @@ function pulirSalidaMatias(texto, opts) {
   if (o.textoUsuario) t = aclararZonaFuera(t, o.textoUsuario);
   t = frasesNaturales(t);
   t = acentuarChat(t);
+  t = t.replace(/\bChacras de Cor[ií]a\b/gi, 'Chacras de Coria');
   return t;
 }
 
