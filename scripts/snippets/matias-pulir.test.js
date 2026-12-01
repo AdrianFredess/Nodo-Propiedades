@@ -155,3 +155,7 @@ test('intro: exclamación en el medio', () => {
     'Listo, acá tenés algunas opciones que encajan con lo que buscás.',
   );
 });
+
+test('"unas estas" de la librería vieja', () => {
+  assert.strictEqual(P.pulirSalidaMatias('Genial, te paso unas estas en Godoy Cruz', {}), 'Genial, te paso unas opciones en Godoy Cruz');
+});

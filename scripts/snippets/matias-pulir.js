@@ -67,6 +67,7 @@ function acentuarChat(texto) {
 function frasesNaturales(texto) {
   return String(texto || '')
     .replace(/\bte pueden cerrar\b/gi, 'te pueden interesar')
+    .replace(/\b(unas|algunas|varias|un par de) estas\b/gi, '$1 opciones')
     .replace(/\bpegan con lo que pediste\b/gi, 'van con lo que pediste')
     .replace(/\by vemos visita\b/gi, 'y coordinamos una visita')
     .replace(/\bvemos visita\b/gi, 'coordinamos una visita')
