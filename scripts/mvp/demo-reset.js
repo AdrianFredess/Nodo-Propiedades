@@ -3,6 +3,8 @@
 
 /**
  * pnpm demo:reset — borra SOLO filas de DEMO_CHAT_IDS en 4 hojas.
+ * También las de los chats de prueba del panel ("Probar", 894 + 6 dígitos: nunca son clientes
+ * reales) y libera sus turnos de Agenda_Visitas.
  * Uso interactivo: node scripts/mvp/demo-reset.js
  * CI/local con confirmación: echo BORRAR DEMO | node scripts/mvp/demo-reset.js
  *          o DEMO_RESET_CONFIRM=BORRAR DEMO node scripts/mvp/demo-reset.js
@@ -42,6 +44,9 @@ function parseDemoIds() {
       .filter(Boolean),
   );
 }
+
+/** Chats del panel "Probar" y de pnpm bot:eval (Normalizar Panel Prueba solo acepta estos). */
+const esChatDePrueba = (chat) => /^894\d{6}$/.test(String(chat || '').trim());
 
 function askConfirm() {
   const envConfirm = String(process.env.DEMO_RESET_CONFIRM || '').trim();
@@ -112,7 +117,7 @@ async function main() {
     let del = 0;
     for (const row of values.slice(1)) {
       const chat = String(row[idx] || '').trim();
-      if (demoIds.has(chat)) {
+      if (demoIds.has(chat) || esChatDePrueba(chat)) {
         del += 1;
       } else {
         kept.push(row);
@@ -165,7 +170,8 @@ async function main() {
       if (i === 0) return row;
       const r = [...row];
       while (r.length < h.length) r.push('');
-      if (demoIds.has(String(r[col('chat_id')] || '').trim())) {
+      const chatAg = String(r[col('chat_id')] || '').trim();
+      if (demoIds.has(chatAg) || esChatDePrueba(chatAg)) {
         liberados += 1;
         r[col('estado')] = 'libre';
         for (const n of ['chat_id', 'nombre', 'telefono', 'zona_propiedad', 'comentario', 'creado_at']) {

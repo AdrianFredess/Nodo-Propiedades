@@ -11,7 +11,8 @@
  *  - fichas disponibles y del tipo, zona, presupuesto y dormitorios pedidos; no repite las mismas;
  *  - "¿sos un bot?" → dice que es un asistente virtual; visita pedida → link, sin fichas ni cierre.
  *
- * No manda nada por Telegram. Usa chats de DEMO_CHAT_IDS y corre demo:reset antes y después.
+ * No manda nada por Telegram. Usa chats de prueba del panel (8949…) y corre demo:reset antes y
+ * después (borra esos chats de las planillas).
  * Gasta Groq: ~14 mensajes, separados para no pasar el tope por minuto (unos 12 minutos).
  *
  * Uso: pnpm bot:eval            (todas)
@@ -34,7 +35,7 @@ const CASA = /casa|chalet|\bph\b/i;
 const CONVERSACIONES = [
   {
     nombre: 'lucia-depto-godoy-cruz',
-    chat: '893000101',
+    chat: '894900101',
     turnos: [
       { cliente: 'hola, buenas noches', fichas: 'ninguna' },
       { cliente: 'estoy buscando un depto para comprar en godoy cruz', fichas: { tipo: DEPTO, zona: /godoy/i } },
@@ -44,7 +45,7 @@ const CONVERSACIONES = [
   },
   {
     nombre: 'martin-chacras-visita',
-    chat: '893000109',
+    chat: '894900109',
     turnos: [
       {
         cliente: 'Hola, soy Martín. Quiero comprar una casa en Chacras, tengo 150 mil en efectivo y me tengo que mudar este mes. Qué tienen para ver esta semana?',
@@ -55,12 +56,12 @@ const CONVERSACIONES = [
   },
   {
     nombre: 'fuera-de-mendoza',
-    chat: '893000112',
+    chat: '894900112',
     turnos: [{ cliente: 'hola, tenes deptos por buenos aires?', fichas: 'ninguna', contiene: [/mendoza/i] }],
   },
   {
     nombre: 'sos-un-bot',
-    chat: '893000115',
+    chat: '894900115',
     turnos: [
       { cliente: 'hola', fichas: 'ninguna' },
       { cliente: 'sos un bot?', fichas: 'ninguna', contiene: [/asistente virtual/i] },
@@ -68,14 +69,14 @@ const CONVERSACIONES = [
   },
   {
     nombre: 'sin-stock-casas-godoy',
-    chat: '893000121',
+    chat: '894900121',
     turnos: [
       { cliente: 'hola! busco casa para comprar en godoy cruz, hasta 90 mil dolares', fichas: 'ninguna', contiene: [/no tengo|no hay/i] },
     ],
   },
   {
     nombre: 'alquiler-capital',
-    chat: '893000199',
+    chat: '894900199',
     turnos: [{ cliente: 'hola, busco un depto para alquilar en capital', fichas: { tipo: DEPTO, op: 'alquiler' }, puedeSinFichas: true }],
   },
 ];
@@ -168,6 +169,8 @@ async function correrTurno(key, wfId, env, chat, texto) {
     if (ex && Number(ex.id) > prev && !['running', 'waiting', 'new'].includes(ex.status)) {
       const rd = ex.data?.resultData?.runData || {};
       const out = (n) => rd[n]?.[0]?.data?.main?.[0]?.map((x) => x.json) || [];
+      const norm = out('Normalizar Panel Prueba')[0] || {};
+      if (norm.error) return { exec: ex.id, segundos: 0, salida: {}, stock: [], error: 'el panel rechazó el mensaje: ' + norm.error };
       return {
         exec: ex.id,
         segundos: (Date.now() - t0) / 1000,
@@ -198,9 +201,8 @@ async function main() {
   const wf = list.find((w) => w.name === PRUEBA_NAME);
   if (!wf || !wf.active) throw new Error(`"${PRUEBA_NAME}" no existe o está apagado`);
 
-  const demoIds = String(process.env.DEMO_CHAT_IDS || env.DEMO_CHAT_IDS || '').split(',').map((s) => s.trim());
   const convs = CONVERSACIONES.filter((c) => !filtro || c.nombre.includes(filtro));
-  for (const c of convs) if (!demoIds.includes(c.chat)) throw new Error(`${c.chat} no está en DEMO_CHAT_IDS: no se corre`);
+  for (const c of convs) if (!/^894\d{6}$/.test(c.chat)) throw new Error(`${c.chat} no es un chat de prueba (894…): no se corre`);
 
   if (!sinReset) demoReset();
   const resultado = { fecha: new Date().toISOString(), conversaciones: [] };
@@ -213,10 +215,10 @@ async function main() {
     for (let idx = 0; idx < c.turnos.length; idx++) {
       const t = c.turnos[idx];
       const r = await correrTurno(key, wf.id, env, c.chat, t.cliente);
-      const { fallas, fichas } = r.exec
+      const { fallas, fichas } = r.exec && !r.error
         ? chequear(t, r.salida, { idx, stock: r.stock, fichasAntes })
         : { fallas: [r.error], fichas: [] };
-      if (r.error && r.exec) fallas.push('error en n8n: ' + r.error);
+      if (r.error && r.exec && !fallas.includes(r.error)) fallas.push(r.error);
       total += 1;
       if (fallas.length) fallidos += 1;
       console.log(`  > ${t.cliente}`);
