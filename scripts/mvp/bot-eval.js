@@ -13,7 +13,7 @@
  *
  * No manda nada por Telegram. Usa chats de prueba del panel (8949…) y corre demo:reset antes y
  * después (borra esos chats de las planillas).
- * Gasta Groq: ~14 mensajes, separados para no pasar el tope por minuto (unos 12 minutos).
+ * Gasta Groq: 11 mensajes, separados para no pasar el tope por minuto (unos 15 minutos).
  *
  * Uso: pnpm bot:eval            (todas)
  *      pnpm bot:eval -- lucia   (solo las que tienen "lucia" en el nombre)

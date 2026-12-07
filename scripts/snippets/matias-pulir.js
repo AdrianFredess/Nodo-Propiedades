@@ -67,6 +67,7 @@ function acentuarChat(texto) {
 function frasesNaturales(texto) {
   return String(texto || '')
     .replace(/\bte pueden cerrar\b/gi, 'te pueden interesar')
+    .replace(/\b(?:ten[eé]s|tienes) (varias|algunas|unas|un par de|dos|tres) opciones\b/gi, (m, q) => (m[0] === 'T' ? 'Tengo ' : 'tengo ') + q + ' opciones')
     .replace(/\b(unas|algunas|varias|un par de) estas\b/gi, '$1 opciones')
     .replace(/\*\*([^*\n]+)\*\*/g, '$1')
     .replace(/\b(prefieres|quieres|tienes|puedes|deseas|necesitas|buscas)\b/gi, (w) => { const v = { prefieres: 'preferís', quieres: 'querés', tienes: 'tenés', puedes: 'podés', deseas: 'querés', necesitas: 'necesitás', buscas: 'buscás' }[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? v[0].toUpperCase() + v.slice(1) : v; })

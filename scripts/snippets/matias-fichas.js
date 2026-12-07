@@ -177,7 +177,12 @@ function mfElegirFichas(stock, c, max) {
     const que = t ? t.plural : 'propiedades';
     const op = c.op === 'alquiler' ? ' en alquiler' : c.op === 'venta' ? ' a la venta' : '';
     const dorm = c.dorm ? ' de ' + c.dorm + (c.dorm === 1 ? ' dormitorio' : ' dormitorios') : '';
-    const zona = c.zona ? ' en ' + c.zona : '';
+    // La zona como figura en el stock ("capital" → "Capital Mendoza"); si no está, con mayúsculas.
+    const zonaStock = c.zona
+      ? (rows.find((r) => r && r.zona && (mfNorm(r.zona).includes(mfNorm(c.zona)) || mfNorm(c.zona).includes(mfNorm(r.zona)))) || {}).zona
+      : '';
+    const zonaLinda = String(zonaStock || c.zona || '').trim().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Del) /g, (m) => m.toLowerCase());
+    const zona = zonaLinda ? ' en ' + zonaLinda : '';
     const tope = c.tope ? ' hasta ' + mfFmtUsd(c.tope) : '';
     const conMasPlata = c.tope && rows.some((r) => mfEncaja(r, c, { tope: true }));
     const enOtraZona = c.zona && rows.some((r) => mfEncaja(r, c, { zona: true }));

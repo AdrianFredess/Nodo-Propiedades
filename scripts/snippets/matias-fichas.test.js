@@ -49,7 +49,7 @@ test('sin stock: texto honesto y oferta', () => {
   const c1 = F.mfCriterios({ textos: ['busco casa'], zona: 'godoy cruz', operacion: 'compra', presupuesto: '90 mil' });
   const r1 = F.mfElegirFichas(STOCK, c1);
   assert.deepStrictEqual(r1.ids, []);
-  assert.strictEqual(r1.sinStockTexto, 'Ahora mismo no tengo casas a la venta en godoy cruz hasta USD 90.000. Tengo algunas un poco por encima de ese número, querés que te las pase?');
+  assert.strictEqual(r1.sinStockTexto, 'Ahora mismo no tengo casas a la venta en Godoy Cruz hasta USD 90.000. Tengo algunas un poco por encima de ese número, querés que te las pase?');
   const c2 = F.mfCriterios({ textos: ['busco depto'], zona: 'Luján de Cuyo', operacion: 'compra' });
   assert.match(F.mfElegirFichas(STOCK, c2).sinStockTexto, /otras zonas/);
   const c3 = F.mfCriterios({ textos: ['busco un terreno'], zona: '', operacion: '' });
@@ -81,4 +81,11 @@ test('dormitorios', () => {
   assert.strictEqual(F.mfDormFila({ tipo: 'Galpon 240m2' }), -1);
   const c = F.mfCriterios({ textos: ['depto de 2 dormitorios en godoy cruz para comprar, hasta 90 mil'], zona: 'Godoy Cruz', operacion: 'compra', presupuesto: 90000 });
   assert.deepStrictEqual(F.mfElegirFichas(STOCK, c).ids, ['MZA-034', 'MZA-033']);
+});
+
+test('sin stock: la zona como figura en el stock', () => {
+  const c = F.mfCriterios({ textos: ['busco depto para alquilar'], zona: 'capital', operacion: 'alquiler' });
+  assert.match(F.mfElegirFichas(STOCK, c).sinStockTexto, /en Capital Mendoza\./);
+  const c2 = F.mfCriterios({ textos: ['busco depto'], zona: 'lujan de cuyo', operacion: 'compra' });
+  assert.match(F.mfElegirFichas(STOCK, c2).sinStockTexto, /en Lujan de Cuyo\./);
 });

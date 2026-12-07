@@ -227,3 +227,8 @@ test('frase que perdió el punto', () => {
   assert.strictEqual(P.humanizarChat('Qué lindo día Tenés algo pensado?'), 'Qué lindo día. Tenés algo pensado?');
   assert.strictEqual(P.humanizarChat('Buenas, soy Matías de Nodo Propiedades'), 'Buenas, soy Matías de Nodo Propiedades');
 });
+
+test('el que tiene las opciones es Matías', () => {
+  assert.strictEqual(P.pulirSalidaMatias('Genial, tienes varias opciones en Godoy Cruz', {}), 'Genial, tengo varias opciones en Godoy Cruz');
+  assert.strictEqual(P.pulirSalidaMatias('Tenés algo pensado?', {}), 'Tenés algo pensado?');
+});
