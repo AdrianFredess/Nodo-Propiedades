@@ -28,6 +28,7 @@ import { CANAL_LABEL, TEMPERATURA_LABEL } from '../../shared/lib/labels';
 import { ETAPAS, normalizeEtapa, seguimientoParaEtapa, type Etapa } from '../../shared/lib/etapas';
 import { CanalChip } from '../../shared/ui/CanalChip';
 import { buildLeadResumenLine, formatPresupuesto } from '../../shared/lib/leadResumen';
+import { siguientePaso } from '../../shared/lib/siguientePaso';
 import { relativeTimeFrom } from '../../shared/lib/time';
 import type { AppendChatMessageInput } from '../../shared/hooks/useLeads';
 import type { Lead, Propiedad } from '../../shared/types/lead';
@@ -243,6 +244,16 @@ export function LeadDetailPage({
     }
   }
 
+  const paso = siguientePaso({
+    status: lead.status,
+    tipoOperacion: lead.tipoOperacion,
+    zona: lead.zona,
+    presupuesto: lead.presupuesto,
+    temperatura: lead.temperatura,
+    botPaused: lead.botPaused,
+    handoff: lead.handoff,
+  });
+
   const recordatoriosActivos =
     lead.estadoSeguimiento === 'ninguno' || lead.estadoSeguimiento === 'enviado_1';
 
@@ -275,6 +286,12 @@ export function LeadDetailPage({
             ) : null}
             <span>Último mensaje {relativeTimeFrom(lead.ultimaActualizacion).toLowerCase()}</span>
           </div>
+          {paso.paso && !(botPaused && etapa === 'abierto') ? (
+            <p className={`lead2__next${paso.aVos ? ' is-you' : ''}`}>
+              <span className="lead2__next-label">{paso.aVos ? 'Te toca' : 'Siguiente paso'}</span>
+              {paso.paso}
+            </p>
+          ) : null}
         </div>
       </header>
 
