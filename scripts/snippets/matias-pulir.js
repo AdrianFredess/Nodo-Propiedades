@@ -121,6 +121,38 @@ function aclararZonaFuera(texto, textoUsuario) {
   return nota + ' ' + t;
 }
 
+/**
+ * Que se lea como alguien escribiendo en el celular (idea de NODO OMNICRM, PHASE 74b D4b):
+ * sin ¡ ni ¿, un solo "!" por mensaje, sin "!!"/"??", sin raya ni punto y coma, sin frases
+ * de bot sueltas ("Claro!", "Excelente pregunta", "Espero haberte ayudado"). Nunca toca links.
+ */
+const FRASES_BOT = /(^|[.!?]\s+|\n)(claro|por supuesto|perfecto|excelente pregunta|buena pregunta|entiendo perfectamente|con gusto te ayudo|con mucho gusto|no dudes en (?:consultarme|escribirme|preguntarme)[^.!?\n]*|espero haberte ayudado|hay algo m[aá]s en (?:lo )?que (?:te )?pueda ayudar(?:te)?)\s*([.!?]+\s*|$)/gi;
+
+function humanizarChat(texto) {
+  const src = String(texto || '');
+  if (!src.trim()) return src;
+  const links = [];
+  let t = src.replace(/https?:\/\/\S+/g, (u) => {
+    links.push(u);
+    return '\u0001' + (links.length - 1) + '\u0001';
+  });
+  t = t.replace(/[¡¿]/g, '');
+  t = t.replace(/\?!|!\?/g, '?').replace(/([!?])\1+/g, '$1');
+  let excl = 0;
+  t = t.replace(/!/g, () => (++excl === 1 ? '!' : '.'));
+  t = t.replace(/[ \t]*[—–][ \t]*/g, ', ').replace(/;[ \t]*/g, ', ').replace(/…/g, '...').replace(/[“”]/g, '"');
+  for (let i = 0; i < 3; i++) t = t.replace(FRASES_BOT, (m, pre) => (pre && /\n/.test(pre) ? '\n' : pre && pre.trim() ? pre.trim() + ' ' : ''));
+  t = t
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ +([,.?!])/g, '$1')
+    .replace(/,([.?!])/g, '$1')
+    .replace(/^[,.\s]+/, '')
+    .trim();
+  t = t.replace(/\u0001(\d+)\u0001/g, (_, n) => links[Number(n)] || '');
+  if (!t) return src.trim();
+  return t[0].toUpperCase() + t.slice(1);
+}
+
 function pulirSalidaMatias(texto, opts) {
   const o = opts || {};
   let t = String(texto || '');
@@ -131,6 +163,7 @@ function pulirSalidaMatias(texto, opts) {
   t = frasesNaturales(t);
   t = acentuarChat(t);
   t = t.replace(/\bChacras de Cor[ií]a\b/gi, 'Chacras de Coria');
+  t = humanizarChat(t);
   return t;
 }
 
@@ -233,5 +266,5 @@ function filtrarPorPresupuesto(ids, stockRows, presupuesto) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { acentuarChat, frasesNaturales, sinPresentacionRepetida, pulirSalidaMatias, fichasUltimoTurno, mismasFichas, aclararZonaFuera, introDelModelo, filtrarPorPresupuesto, presupuestoUsdPulir };
+  module.exports = { humanizarChat, acentuarChat, frasesNaturales, sinPresentacionRepetida, pulirSalidaMatias, fichasUltimoTurno, mismasFichas, aclararZonaFuera, introDelModelo, filtrarPorPresupuesto, presupuestoUsdPulir };
 }

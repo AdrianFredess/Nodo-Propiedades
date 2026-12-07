@@ -3,6 +3,7 @@
  * - WS  : ws://HOST:PORT/ws  (clientes del panel)
  * - HTTP: POST /emit         (n8n / bots → broadcast)
  * - GET /health
+ * - POST /rafaga/registrar | /rafaga/resolver (n8n: juntar mensajes seguidos del cliente)
  *
  * Eventos típicos: lead.updated | chat.message | stock.updated | leads.refresh
  */
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { synthesizeArgentine, ttsInfo } from './tts.js';
 import { guardarSnapshot, leerSnapshot, listarSnapshots } from './bot-config-history.js';
+import { crearRafagas } from './rafaga.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BOT_CONFIG_PATH = path.resolve(__dirname, '..', '..', 'data', 'bot-config.json');
@@ -32,6 +34,8 @@ const emitRateLog = new Map();
 
 /** @type {Set<import('ws').WebSocket>} */
 const clients = new Set();
+
+const rafagas = crearRafagas();
 
 function json(res, status, body) {
   const raw = JSON.stringify(body);
@@ -168,6 +172,7 @@ const server = http.createServer(async (req, res) => {
       auth: Boolean(TOKEN),
       emitRate: { windowMs: EMIT_WINDOW_MS, max: EMIT_MAX_PER_WINDOW },
       tts: ttsInfo(),
+      rafagas: rafagas.tamanio(),
     });
     return;
   }
@@ -260,6 +265,26 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       json(res, 500, { ok: false, error: err instanceof Error ? err.message : 'write_fail' });
     }
+    return;
+  }
+
+  if (req.method === 'POST' && (url.pathname === '/rafaga/registrar' || url.pathname === '/rafaga/resolver')) {
+    if (!panelTokenOk(req)) {
+      json(res, 401, { ok: false, error: 'token_invalido' });
+      return;
+    }
+    let body;
+    try {
+      body = await readBody(req);
+    } catch {
+      json(res, 400, { ok: false, error: 'json_invalido' });
+      return;
+    }
+    const r =
+      url.pathname === '/rafaga/registrar'
+        ? rafagas.registrar(body.chat_id, body.update_id, body.texto)
+        : rafagas.resolver(body.chat_id, body.update_id);
+    json(res, 200, { ok: true, ...r });
     return;
   }
 

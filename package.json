@@ -21,7 +21,8 @@
     "tesis:test-campana": "node scripts/tesis/test-campana-3f132c3.js",
     "tesis:build-copia": "node scripts/tesis/build-copia-3f132c3.js",
     "tesis:campana": "node scripts/tesis/run-campana-flujo-3f132c3.js",
-    "demo:reset": "node scripts/mvp/demo-reset.js"
+    "demo:reset": "node scripts/mvp/demo-reset.js",
+    "bot:eval": "node scripts/mvp/bot-eval.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.6.0",

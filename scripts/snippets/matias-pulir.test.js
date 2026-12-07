@@ -199,3 +199,15 @@ test('primer mensaje con "¿En qué puedo ayudarte?" y después la pregunta', ()
     'Buenas, soy Matías de Nodo Propiedades. Tenés algo pensado de presupuesto?',
   );
 });
+
+test('se lee como un chat de celular', () => {
+  assert.strictEqual(P.humanizarChat('¡Hola! ¿Buscás para comprar?'), 'Hola! Buscás para comprar?');
+  assert.strictEqual(P.humanizarChat('Genial!! Te paso estas! Dale!'), 'Genial! Te paso estas. Dale.');
+  assert.strictEqual(P.humanizarChat('Tengo dos — una en Godoy Cruz; otra en Capital'), 'Tengo dos, una en Godoy Cruz, otra en Capital');
+  assert.strictEqual(P.humanizarChat('¡Claro! Te paso las opciones.'), 'Te paso las opciones.');
+  assert.strictEqual(P.humanizarChat('Te paso las opciones. ¿Hay algo más en lo que pueda ayudarte?'), 'Te paso las opciones.');
+  assert.strictEqual(P.humanizarChat('Claro, te paso las opciones'), 'Claro, te paso las opciones');
+  assert.strictEqual(P.humanizarChat('Elegí acá: https://x.dev/cita-form?chat_id=1&n=a!!'), 'Elegí acá: https://x.dev/cita-form?chat_id=1&n=a!!');
+  assert.strictEqual(P.humanizarChat('Mirá estas\n\nAdrián te confirma por acá.'), 'Mirá estas\n\nAdrián te confirma por acá.');
+  assert.strictEqual(P.humanizarChat('USD 89.500; 74 m²'), 'USD 89.500, 74 m²');
+});
