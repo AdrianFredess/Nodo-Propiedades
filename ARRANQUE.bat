@@ -12,7 +12,7 @@ set /a _tries=0
 set /a _tries+=1
 curl.exe -s -o NUL -w "%%{http_code}" http://127.0.0.1:5678/healthz | findstr /r "200" >nul
 if not errorlevel 1 goto n8n_ok
-if %_tries% GEQ 30 (
+if %_tries% GEQ 90 (
   echo n8n no respondio a tiempo
   exit /b 1
 )

@@ -111,7 +111,8 @@ const FUERA_DE_MENDOZA =
 function aclararZonaFuera(texto, textoUsuario) {
   const t = String(texto || '').trim();
   const m = String(textoUsuario || '').match(FUERA_DE_MENDOZA);
-  if (!m || /mendoza/i.test(t)) return t;
+  // Ya lo aclaró solo si dice que trabaja SOLO en Mendoza o que allá no tiene (no alcanza con nombrar Mendoza).
+  if (!m || /solo[^.?!]{0,30}mendoza|no (tenemos|trabajamos|hay|tengo)[^.?!]{0,40}(propiedades|nada|ah[ií]|en)/i.test(t)) return t;
   const lugar = m[0].replace(/(^|\s)\S/g, (x) => x.toUpperCase()).replace(/^Caba$/, 'CABA');
   const nota = 'Por ahora trabajamos solo en el Gran Mendoza, no tenemos propiedades en ' + lugar + '.';
   if (!t) return nota;
@@ -142,6 +143,8 @@ function humanizarChat(texto) {
   t = t.replace(/!/g, () => (++excl === 1 ? '!' : '.'));
   t = t.replace(/[ \t]*[—–][ \t]*/g, ', ').replace(/;[ \t]*/g, ', ').replace(/…/g, '...').replace(/[“”]/g, '"');
   for (let i = 0; i < 3; i++) t = t.replace(FRASES_BOT, (m, pre) => (pre && /\n/.test(pre) ? '\n' : pre && pre.trim() ? pre.trim() + ' ' : ''));
+  // Una frase que perdió el punto: "Qué lindo día Tenés algo…" → "Qué lindo día. Tenés algo…".
+  t = t.replace(/([a-záéíóúñ]) (Tenés|Querés|Buscás|Preferís|Contame|Decime|Mirá|Te paso|Tengo|Dale)\b/g, '$1. $2');
   t = t
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/ +([,.?!])/g, '$1')

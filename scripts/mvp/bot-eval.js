@@ -57,7 +57,7 @@ const CONVERSACIONES = [
   {
     nombre: 'fuera-de-mendoza',
     chat: '894900112',
-    turnos: [{ cliente: 'hola, tenes deptos por buenos aires?', fichas: 'ninguna', contiene: [/mendoza/i] }],
+    turnos: [{ cliente: 'hola, tenes deptos por buenos aires?', fichas: 'ninguna', contiene: [/solo[^.?!]{0,30}mendoza|no (tenemos|trabajamos|hay)/i] }],
   },
   {
     nombre: 'sos-un-bot',

@@ -211,3 +211,19 @@ test('se lee como un chat de celular', () => {
   assert.strictEqual(P.humanizarChat('Mirá estas\n\nAdrián te confirma por acá.'), 'Mirá estas\n\nAdrián te confirma por acá.');
   assert.strictEqual(P.humanizarChat('USD 89.500; 74 m²'), 'USD 89.500, 74 m²');
 });
+
+test('nombrar Mendoza no alcanza para aclarar que no hay en otra provincia', () => {
+  assert.strictEqual(
+    P.aclararZonaFuera('Buenas, soy Matías de Nodo Propiedades. Tenés algo pensado de zona en Mendoza?', 'hola, tenes deptos por buenos aires?'),
+    'Buenas, soy Matías de Nodo Propiedades. Por ahora trabajamos solo en el Gran Mendoza, no tenemos propiedades en Buenos Aires. Tenés algo pensado de zona en Mendoza?',
+  );
+  assert.strictEqual(
+    P.aclararZonaFuera('En Buenos Aires no tenemos propiedades, trabajamos en Mendoza.', 'algo en buenos aires?'),
+    'En Buenos Aires no tenemos propiedades, trabajamos en Mendoza.',
+  );
+});
+
+test('frase que perdió el punto', () => {
+  assert.strictEqual(P.humanizarChat('Qué lindo día Tenés algo pensado?'), 'Qué lindo día. Tenés algo pensado?');
+  assert.strictEqual(P.humanizarChat('Buenas, soy Matías de Nodo Propiedades'), 'Buenas, soy Matías de Nodo Propiedades');
+});
