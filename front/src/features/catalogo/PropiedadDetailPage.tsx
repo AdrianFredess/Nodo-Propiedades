@@ -98,7 +98,7 @@ export function PropiedadDetailPage({
           </div>
         </header>
         {!isPublic ? (
-          <Link className="btn btn--ghost" to="/catalogo">
+          <Link className="btn btn--ghost" to="/app/catalogo">
             Volver al catálogo
           </Link>
         ) : null}
@@ -160,7 +160,7 @@ export function PropiedadDetailPage({
           </div>
         </div>
         {!isPublic ? (
-          <Link className="btn btn--ghost btn--sm" to="/catalogo">
+          <Link className="btn btn--ghost btn--sm" to="/app/catalogo">
             Volver
           </Link>
         ) : null}

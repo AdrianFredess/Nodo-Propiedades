@@ -11,7 +11,7 @@ interface InteresadoRowProps {
 export function InteresadoRow({ interesado }: InteresadoRowProps) {
   return (
     <Link
-      to={`/leads/${encodeURIComponent(interesado.id)}`}
+      to={`/app/leads/${encodeURIComponent(interesado.id)}`}
       className="interesado-row"
     >
       <div className="interesado-row__main">

@@ -162,7 +162,7 @@ export function AgendaPage({ leads, visitas, loading, error, onPatch, onRefresh 
                       ) : (
                         <>
                           {lead ? (
-                            <Link className="slot__who" to={`/leads/${encodeURIComponent(lead.id)}`}>
+                            <Link className="slot__who" to={`/app/leads/${encodeURIComponent(lead.id)}`}>
                               {v.nombre || lead.nombre || 'Cliente'}
                             </Link>
                           ) : (

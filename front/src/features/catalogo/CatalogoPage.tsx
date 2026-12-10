@@ -117,7 +117,7 @@ function PropGrid({ items }: { items: Propiedad[] }) {
         const count = p.interesadosCount ?? p.interesados?.length ?? 0;
         const estado = String(p.estado || '').toLowerCase();
         return (
-          <Link key={p.id} to={`/catalogo/${encodeURIComponent(p.id)}`} className="panel-card prop-card">
+          <Link key={p.id} to={`/app/catalogo/${encodeURIComponent(p.id)}`} className="panel-card prop-card">
             <div className="prop-card__media">
               {foto ? (
                 <img className="prop-card__img" src={foto} alt={p.titulo || p.tipo} loading="lazy" />
@@ -153,7 +153,7 @@ function cellValue(p: Propiedad, key: EditableField): string {
 }
 
 function CatalogoExpandPreview({ propiedad }: { propiedad: Propiedad }) {
-  const detailPath = `/catalogo/${encodeURIComponent(propiedad.id)}`;
+  const detailPath = `/app/catalogo/${encodeURIComponent(propiedad.id)}`;
   const foto = propiedad.fotos?.[0];
   const count =
     propiedad.interesadosCount ?? propiedad.interesados?.length ?? 0;
@@ -349,7 +349,7 @@ export function CatalogoPage({
                 const count =
                   p.interesadosCount ?? p.interesados?.length ?? 0;
                 const openDetail = () =>
-                  navigate(`/catalogo/${encodeURIComponent(p.id)}`);
+                  navigate(`/app/catalogo/${encodeURIComponent(p.id)}`);
                 const expanded = expandedId === p.id;
 
                 return (

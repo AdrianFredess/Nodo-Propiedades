@@ -135,7 +135,7 @@ export function LeadDetailPage({
             <p>Puede que lo hayan archivado. Volvé a la lista de clientes.</p>
           </div>
         </header>
-        <Link className="btn btn--ghost btn--sm" to="/pipeline">
+        <Link className="btn btn--ghost btn--sm" to="/app/pipeline">
           Ver clientes
         </Link>
       </div>
@@ -261,7 +261,7 @@ export function LeadDetailPage({
     <div className="lead2">
       <header className="lead2__head">
         <div style={{ minWidth: 0 }}>
-          <Link to="/pipeline" className="lead2__back">
+          <Link to="/app/pipeline" className="lead2__back">
             <ArrowLeft size={15} aria-hidden="true" /> Clientes
           </Link>
           <h1 className="lead2__name">{lead.nombre || 'Cliente'}</h1>
@@ -420,7 +420,7 @@ export function LeadDetailPage({
                 const p = propiedades.find((x) => x.id.toUpperCase() === id);
                 const foto = primaryPhotoUrl(id);
                 return (
-                  <Link key={id} to={`/catalogo/${encodeURIComponent(id)}`} className="prop-mini">
+                  <Link key={id} to={`/app/catalogo/${encodeURIComponent(id)}`} className="prop-mini">
                     {foto ? (
                       <img className="prop-mini__img" src={foto} alt="" loading="lazy" />
                     ) : (

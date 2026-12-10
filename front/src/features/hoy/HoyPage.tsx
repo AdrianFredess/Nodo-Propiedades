@@ -152,7 +152,7 @@ export function HoyPage({ leads, visitas = [] }: HoyPageProps) {
               <h2 className="block__title">
                 <CalendarDays size={17} aria-hidden="true" /> Próximas visitas
               </h2>
-              <Link to="/agenda" className="block__sub">
+              <Link to="/app/agenda" className="block__sub">
                 Ver agenda
               </Link>
             </div>
@@ -186,7 +186,7 @@ export function HoyPage({ leads, visitas = [] }: HoyPageProps) {
                   return (
                     <li key={v.slotId}>
                       {lead ? (
-                        <Link className="visit" to={`/leads/${encodeURIComponent(lead.id)}`}>
+                        <Link className="visit" to={`/app/leads/${encodeURIComponent(lead.id)}`}>
                           {inner}
                         </Link>
                       ) : (
@@ -230,7 +230,7 @@ function LeadTask({ lead }: { lead: Lead }) {
   });
   return (
     <li>
-      <Link className="task" to={`/leads/${encodeURIComponent(lead.id)}`}>
+      <Link className="task" to={`/app/leads/${encodeURIComponent(lead.id)}`}>
         <span className={`task__avatar task__avatar--${lead.temperatura}`} aria-hidden="true">
           {iniciales(lead.nombre || 'Cliente')}
         </span>

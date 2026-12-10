@@ -242,7 +242,7 @@ export function ResumenPage({
               <li key={lead.id}>
                 <Link
                   className="resumen-lead-row"
-                  to={`/leads/${encodeURIComponent(lead.id)}`}
+                  to={`/app/leads/${encodeURIComponent(lead.id)}`}
                 >
                   <span className="resumen-lead-row__name">{lead.nombre}</span>
                   <span className="resumen-lead-row__meta">

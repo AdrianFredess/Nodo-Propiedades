@@ -1,4 +1,6 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { cerrarSesion, leerSesionGuardada } from '../../shared/auth/session';
+import { BrandMark } from '../../shared/ui/BrandMark';
 import {
   Bot,
   Building2,
@@ -27,31 +29,14 @@ interface AppShellProps {
 }
 
 const links: { to: string; label: string; end: boolean; icon: LucideIcon; group: 'trabajo' | 'matias' }[] = [
-  { to: '/', label: 'Mi día', end: true, icon: Sun, group: 'trabajo' },
-  { to: '/pipeline', label: 'Clientes', end: false, icon: SquareKanban, group: 'trabajo' },
-  { to: '/agenda', label: 'Agenda', end: false, icon: CalendarDays, group: 'trabajo' },
-  { to: '/catalogo', label: 'Propiedades', end: false, icon: Building2, group: 'trabajo' },
-  { to: '/resumen', label: 'Resultados', end: false, icon: LayoutDashboard, group: 'trabajo' },
-  { to: '/config', label: 'Configurar', end: false, icon: Bot, group: 'matias' },
-  { to: '/probar', label: 'Probar', end: false, icon: MessagesSquare, group: 'matias' },
+  { to: '/app', label: 'Mi día', end: true, icon: Sun, group: 'trabajo' },
+  { to: '/app/pipeline', label: 'Clientes', end: false, icon: SquareKanban, group: 'trabajo' },
+  { to: '/app/agenda', label: 'Agenda', end: false, icon: CalendarDays, group: 'trabajo' },
+  { to: '/app/catalogo', label: 'Propiedades', end: false, icon: Building2, group: 'trabajo' },
+  { to: '/app/resumen', label: 'Resultados', end: false, icon: LayoutDashboard, group: 'trabajo' },
+  { to: '/app/config', label: 'Configurar', end: false, icon: Bot, group: 'matias' },
+  { to: '/app/probar', label: 'Probar', end: false, icon: MessagesSquare, group: 'matias' },
 ];
-
-function BrandMark() {
-  return (
-    <svg className="shell__logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="currentColor" opacity="0.14" />
-      <path
-        d="M8 24V14.5L16 8l8 6.5V24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <circle cx="16" cy="18" r="2.6" fill="var(--np-accent)" />
-      <path d="M16 20.6V24" stroke="var(--np-accent)" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 function realtimeText(status: RealtimeStatus | undefined): string {
   if (status === 'open') return 'En vivo';
@@ -83,17 +68,19 @@ export function AppShell({
   realtimeStatus = 'off',
 }: AppShellProps) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const email = leerSesionGuardada()?.email ?? '';
   const botCfg = useBotConfig();
   const brandName = String(botCfg?.inmobiliaria_nombre || '').trim() || 'Nodo Propiedades';
   const asesor = String(botCfg?.asesor_nombre || '').trim() || 'Matías';
   const source = payload?.source ?? (config.useMock ? 'mock' : 'live');
-  const routeKey = location.pathname.startsWith('/pipeline')
+  const routeKey = location.pathname.startsWith('/app/pipeline')
     ? 'pipeline'
-    : location.pathname.startsWith('/catalogo')
+    : location.pathname.startsWith('/app/catalogo')
       ? 'catalogo'
-      : location.pathname.startsWith('/leads')
+      : location.pathname.startsWith('/app/leads')
         ? 'lead'
-        : location.pathname.startsWith('/agenda')
+        : location.pathname.startsWith('/app/agenda')
           ? 'agenda'
           : 'resumen';
 
@@ -153,6 +140,17 @@ export function AppShell({
             {source === 'mock' ? 'Datos de demostración · ' : ''}
             {lastUpdated ? 'Actualizado ' + timeOnly(lastUpdated) : ''}
           </div>
+          <button
+            type="button"
+            className="shell__logout"
+            title={email ? `Sesión de ${email}` : undefined}
+            onClick={() => {
+              cerrarSesion();
+              navigate('/', { replace: true });
+            }}
+          >
+            Cerrar sesión
+          </button>
         </div>
       </aside>
       <main className="shell__main">

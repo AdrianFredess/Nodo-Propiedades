@@ -150,6 +150,23 @@
   color: rgba(243, 239, 230, 0.45);
 }
 
+.shell__logout {
+  margin-top: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(243, 239, 230, 0.7);
+  font: inherit;
+  font-size: 0.78rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.shell__logout:hover {
+  color: #fff;
+}
+
 .shell__main {
   padding: 0.9rem 1.6rem 1.2rem;
 }

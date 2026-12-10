@@ -3,6 +3,7 @@
  * - WS  : ws://HOST:PORT/ws  (clientes del panel)
  * - HTTP: POST /emit         (n8n / bots → broadcast)
  * - GET /health
+ * - POST /auth/login | GET /auth/me (inicio de sesión del panel; ver auth.js)
  * - POST /rafaga/registrar | /rafaga/resolver (n8n: juntar mensajes seguidos del cliente)
  *
  * Eventos típicos: lead.updated | chat.message | stock.updated | leads.refresh
@@ -15,6 +16,7 @@ import { WebSocketServer } from 'ws';
 import { synthesizeArgentine, ttsInfo } from './tts.js';
 import { guardarSnapshot, leerSnapshot, listarSnapshots } from './bot-config-history.js';
 import { crearRafagas } from './rafaga.js';
+import { crearLimite, intentarLogin, leerCredenciales, leerSesion } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BOT_CONFIG_PATH = path.resolve(__dirname, '..', '..', 'data', 'bot-config.json');
@@ -36,6 +38,7 @@ const emitRateLog = new Map();
 const clients = new Set();
 
 const rafagas = crearRafagas();
+const limiteLogin = crearLimite();
 
 function json(res, status, body) {
   const raw = JSON.stringify(body);
@@ -265,6 +268,27 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       json(res, 500, { ok: false, error: err instanceof Error ? err.message : 'write_fail' });
     }
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/auth/login') {
+    let body;
+    try {
+      body = await readBody(req);
+    } catch {
+      json(res, 400, { ok: false, error: 'json_invalido' });
+      return;
+    }
+    const ip = String(req.socket.remoteAddress || 'desconocida');
+    const [status, out] = intentarLogin({ email: body.email, clave: body.clave, ip }, leerCredenciales(), limiteLogin);
+    json(res, status, out);
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/auth/me') {
+    const auth = String(req.headers.authorization || '');
+    const sesion = auth.startsWith('Bearer ') ? leerSesion(auth.slice(7).trim(), leerCredenciales()) : null;
+    json(res, sesion ? 200 : 401, sesion ? { ok: true, ...sesion } : { ok: false, error: 'sin_sesion' });
     return;
   }
 

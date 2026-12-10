@@ -116,7 +116,7 @@ export function AdvisorActionBanner({
       <div className="advisor-banner__body">
         <strong>{action.title}</strong>
         <p>
-          <Link to={`/leads/${encodeURIComponent(action.leadId)}`}>
+          <Link to={`/app/leads/${encodeURIComponent(action.leadId)}`}>
             {action.nombre}
           </Link>
           {' — '}
@@ -128,7 +128,7 @@ export function AdvisorActionBanner({
         {action.kind === 'handoff' && !action.link && !action.propIds.length ? (
           <Link
             className="btn btn--primary btn--sm"
-            to={`/leads/${encodeURIComponent(action.leadId)}`}
+            to={`/app/leads/${encodeURIComponent(action.leadId)}`}
             onClick={() => onDismiss(action.id)}
           >
             Abrir chat

@@ -125,7 +125,7 @@ export function TempNotifications({
                     <strong>{toastTitle(toast)}</strong>
                     <p>
                       <Link
-                        to={`/leads/${encodeURIComponent(toast.leadId)}`}
+                        to={`/app/leads/${encodeURIComponent(toast.leadId)}`}
                         onClick={() => setOpen(false)}
                       >
                         {toast.nombre}

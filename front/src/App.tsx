@@ -11,7 +11,6 @@ import { ConfigBotPage } from './features/config/ConfigBotPage';
 import { ProbarPage } from './features/probar/ProbarPage';
 import { CatalogoPage } from './features/catalogo/CatalogoPage';
 import { PropiedadDetailPage } from './features/catalogo/PropiedadDetailPage';
-import { PublicPropiedadPage } from './features/catalogo/PublicPropiedadPage';
 import { LeadDetailPage } from './features/lead-detail/LeadDetailPage';
 import { AdvisorActionBanner } from './features/notifications/AdvisorActionBanner';
 import { PipelinePage } from './features/pipeline/PipelinePage';
@@ -159,7 +158,6 @@ export default function App() {
         }}
       />
       <Routes>
-        <Route path="/p/:propiedadId/:token" element={<PublicPropiedadPage />} />
         <Route
           element={
             <AppShell
@@ -256,7 +254,7 @@ export default function App() {
               />
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/app" replace />} />
         </Route>
       </Routes>
     </>

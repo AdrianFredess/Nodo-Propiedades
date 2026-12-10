@@ -23,7 +23,7 @@ export function LeadCard({
 }: LeadCardProps) {
   const navigate = useNavigate();
   const canSelect = lead.canalOrigen === 'telegram';
-  const detailPath = `/leads/${encodeURIComponent(lead.id)}`;
+  const detailPath = `/app/leads/${encodeURIComponent(lead.id)}`;
   const colClass = lead.temperatura;
 
   function openDetail() {
