@@ -2,7 +2,8 @@
 'use strict';
 
 /**
- * pnpm panel:usuario — crea o cambia el usuario del panel (email + contraseña).
+ * pnpm panel:usuario — cambia el email o la contraseña del panel (por si te la olvidás).
+ * La cuenta se crea la primera vez desde la pantalla "Crear cuenta" del panel.
  *
  * Pide los datos en la terminal (la contraseña no se ve al escribirla) y los guarda en el
  * .env de la raíz: PANEL_LOGIN_EMAIL, PANEL_LOGIN_HASH (scrypt, nunca la contraseña) y un

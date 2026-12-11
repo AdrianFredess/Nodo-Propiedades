@@ -39,6 +39,8 @@ function armarMail(e) {
   const filas = [];
   let boton = 'Abrir en el panel';
   let link = linkCliente;
+  let boton2 = '';
+  let link2 = '';
 
   if (x.tipo === 'cliente_caliente') {
     asunto = `${nombre} quiere avanzar${x.zona ? ' (' + x.zona + ')' : ''}`;
@@ -64,6 +66,23 @@ function armarMail(e) {
     intro = `A ${nombre.split(' ')[0]} le llegó el aviso. Matías le recuerda la visita el día anterior.`;
     filas.push(['Cuándo', cuando]);
     if (x.propiedad) filas.push(['Propiedad', x.propiedad]);
+  } else if (x.tipo === 'cuenta_pedida') {
+    const quien = String(x.cuenta_nombre || '').trim();
+    asunto = `Pedido de cuenta: ${x.cuenta_email}`;
+    titulo = `${quien || x.cuenta_email} quiere entrar al panel`;
+    intro = 'Hasta que no la apruebes, esta cuenta no puede entrar. El link vence en 48 horas.';
+    if (quien) filas.push(['Nombre', quien]);
+    filas.push(['Email', x.cuenta_email]);
+    boton = 'Aprobar cuenta';
+    link = String(x.link_aprobar || '');
+    boton2 = 'Rechazar';
+    link2 = String(x.link_rechazar || '');
+  } else if (x.tipo === 'cuenta_aprobada') {
+    asunto = 'Tu cuenta de Nodo Propiedades está lista';
+    titulo = 'Ya podés entrar al panel';
+    intro = 'Aprobaron tu cuenta. Entrá con el email y la contraseña que elegiste.';
+    boton = 'Iniciar sesión';
+    link = `${panel}/ingresar`;
   } else if (x.tipo === 'prueba') {
     asunto = 'Los avisos de Nodo Propiedades ya llegan a tu mail';
     titulo = 'Listo, los avisos funcionan';
@@ -73,9 +92,16 @@ function armarMail(e) {
     return null;
   }
 
-  const texto = [titulo, '', intro, '', ...filas.map(([k, v]) => `${k}: ${v}`), '', `${boton}: ${link}`, '', 'Nodo Propiedades']
+  const texto = [titulo, '', intro, '', ...filas.map(([k, v]) => `${k}: ${v}`), '', `${boton}: ${link}`, boton2 ? `${boton2}: ${link2}` : '', '', 'Nodo Propiedades']
     .join('\n')
     .replace(/\n{3,}/g, '\n\n');
+
+  const pie =
+    x.tipo === 'cuenta_aprobada'
+      ? 'El panel se abre en la compu donde corre el sistema.'
+      : x.tipo === 'cuenta_pedida'
+        ? 'Te llega porque sos el dueño del panel. Si no conocés a esta persona, tocá Rechazar.'
+        : 'Te llega porque sos el vendedor de esta cuenta. El link abre el panel en la compu donde corre el sistema.';
 
   const filasHtml = filas
     .map(
@@ -94,8 +120,11 @@ function armarMail(e) {
     `<p style="margin:0 0 18px;color:#3d4540;font-size:15px;line-height:1.5">${nmEsc(intro)}</p>` +
     (filasHtml ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px">${filasHtml}</table>` : '') +
     `<a href="${nmEsc(link)}" style="display:inline-block;background:#123f35;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:999px">${nmEsc(boton)}</a>` +
+    (boton2
+      ? `<a href="${nmEsc(link2)}" style="display:inline-block;margin-left:10px;color:#123f35;text-decoration:none;font-weight:600;font-size:15px;padding:11px 20px;border-radius:999px;border:1px solid #cfcab9">${nmEsc(boton2)}</a>`
+      : '') +
     '</td></tr>' +
-    '<tr><td style="padding:22px 24px 24px;color:#8a918c;font-size:12px">Te llega porque sos el vendedor de esta cuenta. El link abre el panel en la compu donde corre el sistema.</td></tr>' +
+    `<tr><td style="padding:22px 24px 24px;color:#8a918c;font-size:12px">${nmEsc(pie)}</td></tr>` +
     '</table></td></tr></table></body></html>';
 
   return { asunto, html, texto };

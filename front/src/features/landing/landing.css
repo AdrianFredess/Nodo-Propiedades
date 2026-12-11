@@ -197,6 +197,24 @@ html.is-public {
   border-color: #fff;
 }
 
+.lp-top__cta {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.lp-top__link {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--np-brand-deep);
+  text-decoration: none;
+}
+
+.lp-top__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .lp-top__login {
   min-height: 40px;
   padding: 0 18px;
@@ -803,7 +821,7 @@ html.is-public {
     display: none;
   }
 
-  .lp-top__login {
+  .lp-top__cta {
     margin-left: auto;
   }
 
@@ -825,6 +843,14 @@ html.is-public {
 @media (max-width: 640px) {
   .lp {
     font-size: 1rem;
+  }
+
+  .lp-top__cta {
+    gap: 12px;
+  }
+
+  .lp-top__login {
+    padding: 0 14px;
   }
 
   .lp-hero h1 {
@@ -862,5 +888,42 @@ html.is-public {
 
   .lp-foot a {
     margin-left: 0;
+  }
+}
+
+.lp-top__cta a,
+.lp-top .lp-brand {
+  white-space: nowrap;
+}
+
+@media (max-width: 440px) {
+  .lp-top .lp-wrap {
+    padding: 0 16px;
+  }
+
+  .lp-top__row {
+    gap: 12px;
+  }
+
+  .lp-top .lp-brand {
+    gap: 8px;
+  }
+
+  .lp-top .lp-brand span {
+    font-size: 0.95rem;
+  }
+
+  .lp-top__cta {
+    gap: 8px;
+  }
+
+  .lp-top__link {
+    font-size: 0.88rem;
+  }
+
+  .lp-top__login {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 0.85rem;
   }
 }

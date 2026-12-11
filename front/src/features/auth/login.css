@@ -142,6 +142,45 @@
   cursor: not-allowed;
 }
 
+.lg__alt {
+  text-align: center;
+  font-size: 0.95rem;
+  color: var(--np-muted);
+}
+
+.lg__alt a {
+  color: var(--np-brand) !important;
+  font-weight: 600;
+}
+
+.lg__hint {
+  font-weight: 500;
+  font-size: 0.82rem;
+  color: var(--np-muted);
+}
+
+.lg__olvido {
+  font-size: 0.9rem;
+  color: var(--np-muted);
+}
+
+.lg__olvido summary {
+  cursor: pointer;
+  text-align: center;
+}
+
+.lg__olvido p {
+  margin-top: 8px !important;
+  line-height: 1.5;
+}
+
+.lg__olvido code {
+  font-size: 0.85em;
+  background: var(--np-surface-elevated);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
 .lg__back {
   align-self: center;
   font-size: 0.92rem;

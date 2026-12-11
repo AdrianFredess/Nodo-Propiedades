@@ -13,6 +13,7 @@
  *    cada 12 h, aunque siga escribiendo.
  *  - visita_pedida: alguien eligió un horario en el formulario (CITA-01).
  *  - visita_confirmada: confirmaste el turno en la Agenda (PANEL-08).
+ *  - cuenta_pedida / cuenta_aprobada: alguien pidió entrar al panel (ws-bridge, auth.js).
  *
  * Uso: node scripts/patch-mvp-24-mails.js [--deploy]   (idempotente)
  */
@@ -51,7 +52,9 @@ if (e.tipo === 'cliente_caliente') {
 }
 const m = armarMail({ ...e, panel_url: $env.PANEL_ORIGIN || 'http://localhost:5173' });
 if (!m) return [];
-return [{ json: { desde: 'Nodo Propiedades <' + DESTINO + '>', para: DESTINO, asunto: m.asunto, html: m.html, texto: m.texto } }];
+// El aviso de cuenta aprobada va a la persona que la pidió; todo lo demás, al dueño.
+const para = e.tipo === 'cuenta_aprobada' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.para || '')) ? String(e.para) : DESTINO;
+return [{ json: { desde: 'Nodo Propiedades <' + DESTINO + '>', para, asunto: m.asunto, html: m.html, texto: m.texto } }];
 `;
 
 function crearNotif(tpl) {

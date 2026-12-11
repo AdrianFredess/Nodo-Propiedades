@@ -84,6 +84,18 @@ export function LoginPage() {
             {enviando ? 'Entrando…' : 'Entrar'}
           </button>
 
+          <p className="lg__alt">
+            ¿No tenés cuenta? <Link to="/crear-cuenta">Crear cuenta</Link>
+          </p>
+
+          <details className="lg__olvido">
+            <summary>Me olvidé la contraseña</summary>
+            <p>
+              Pedile al dueño del panel que la cambie. En la PC donde corre el sistema se cambia con el comando{' '}
+              <code>pnpm panel:usuario</code>.
+            </p>
+          </details>
+
           <Link to="/" className="lg__back">
             Volver a la portada
           </Link>

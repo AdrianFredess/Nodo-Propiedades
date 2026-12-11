@@ -3,7 +3,7 @@
  * - WS  : ws://HOST:PORT/ws  (clientes del panel)
  * - HTTP: POST /emit         (n8n / bots → broadcast)
  * - GET /health
- * - POST /auth/login | GET /auth/me (inicio de sesión del panel; ver auth.js)
+ * - POST /auth/registro | GET /auth/aprobar | POST /auth/login | GET /auth/me (cuentas del panel; ver auth.js)
  * - POST /rafaga/registrar | /rafaga/resolver (n8n: juntar mensajes seguidos del cliente)
  *
  * Eventos típicos: lead.updated | chat.message | stock.updated | leads.refresh
@@ -16,7 +16,19 @@ import { WebSocketServer } from 'ws';
 import { synthesizeArgentine, ttsInfo } from './tts.js';
 import { guardarSnapshot, leerSnapshot, listarSnapshots } from './bot-config-history.js';
 import { crearRafagas } from './rafaga.js';
-import { crearLimite, intentarLogin, leerCredenciales, leerSesion } from './auth.js';
+import {
+  asegurarSecreto,
+  crearAlmacen,
+  crearLimite,
+  intentarLogin,
+  leerCredenciales,
+  leerEnv,
+  leerSesion,
+  pedirCuenta,
+  resolverCuenta,
+  verCuenta,
+} from './auth.js';
+import { paginaAprobacion } from './auth-pagina.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BOT_CONFIG_PATH = path.resolve(__dirname, '..', '..', 'data', 'bot-config.json');
@@ -39,6 +51,31 @@ const clients = new Set();
 
 const rafagas = crearRafagas();
 const limiteLogin = crearLimite();
+const limiteRegistro = crearLimite({ max: 5, ventanaMs: 60 * 60 * 1000 });
+const cuentas = crearAlmacen();
+
+/** Manda un aviso por mail (NOTIF-01 en n8n). No frena nada si falla. */
+async function avisarPorMail(evento) {
+  const env = leerEnv();
+  try {
+    const r = await fetch('http://127.0.0.1:5678/webhook/notif-mail', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Panel-Token': env.PANEL_API_TOKEN || '' },
+      body: JSON.stringify(evento),
+      signal: AbortSignal.timeout(8000),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Link público para aprobar (por ngrok → n8n PANEL-09 → este bridge); si no hay, el local. */
+function linkAprobacion(token, accion) {
+  const base = String(leerEnv().WEBHOOK_URL || '').replace(/\/$/, '');
+  const q = `token=${encodeURIComponent(token)}&accion=${accion}`;
+  return base ? `${base}/webhook/panel-cuenta?${q}` : `http://localhost:${PORT}/auth/aprobar?${q}`;
+}
 
 function json(res, status, body) {
   const raw = JSON.stringify(body);
@@ -280,14 +317,62 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const ip = String(req.socket.remoteAddress || 'desconocida');
-    const [status, out] = intentarLogin({ email: body.email, clave: body.clave, ip }, leerCredenciales(), limiteLogin);
+    const [status, out] = intentarLogin({ email: body.email, clave: body.clave, ip }, leerCredenciales(), limiteLogin, cuentas);
     json(res, status, out);
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/auth/registro') {
+    let body;
+    try {
+      body = await readBody(req);
+    } catch {
+      json(res, 400, { ok: false, error: 'json_invalido' });
+      return;
+    }
+    asegurarSecreto();
+    const ip = String(req.socket.remoteAddress || 'desconocida');
+    const [status, out, token] = pedirCuenta(
+      { email: body.email, clave: body.clave, nombre: body.nombre, ip },
+      leerCredenciales(),
+      cuentas,
+      limiteRegistro,
+    );
+    if (token) {
+      out.aviso = await avisarPorMail({
+        tipo: 'cuenta_pedida',
+        nombre: out.email,
+        cuenta_nombre: String(body.nombre || '').trim(),
+        cuenta_email: out.email,
+        link_aprobar: linkAprobacion(token, 'aprobar'),
+        link_rechazar: linkAprobacion(token, 'rechazar'),
+      });
+    }
+    json(res, status, out);
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/auth/aprobar') {
+    const accion = url.searchParams.get('accion') === 'rechazar' ? 'rechazar' : 'aprobar';
+    const token = url.searchParams.get('token') || '';
+    if (url.searchParams.get('confirmar') !== '1') {
+      const v = verCuenta(token, cuentas);
+      res.writeHead(v.ok ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(paginaAprobacion(v, { token, accion }));
+      return;
+    }
+    const r = resolverCuenta(token, accion, cuentas);
+    if (r.ok && r.accion === 'aprobada') {
+      await avisarPorMail({ tipo: 'cuenta_aprobada', para: r.email, nombre: r.nombre || r.email });
+    }
+    res.writeHead(r.ok ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(paginaAprobacion(r));
     return;
   }
 
   if (req.method === 'GET' && url.pathname === '/auth/me') {
     const auth = String(req.headers.authorization || '');
-    const sesion = auth.startsWith('Bearer ') ? leerSesion(auth.slice(7).trim(), leerCredenciales()) : null;
+    const sesion = auth.startsWith('Bearer ') ? leerSesion(auth.slice(7).trim(), leerCredenciales(), cuentas) : null;
     json(res, sesion ? 200 : 401, sesion ? { ok: true, ...sesion } : { ok: false, error: 'sin_sesion' });
     return;
   }

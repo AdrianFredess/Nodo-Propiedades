@@ -108,3 +108,7 @@ scripts/_wa_procesar_ia_payload.json
 !docs/capturas/*.png
 !csv/**
 
+
+# Cuentas del panel (ws-bridge/src/auth.js): hashes y pedidos pendientes, nunca a git
+.panel-cuentas.json
+.panel-cuentas.json.tmp

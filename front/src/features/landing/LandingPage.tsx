@@ -32,9 +32,14 @@ export function LandingPage() {
             <a href="#incluye">Qué incluye</a>
             <a href="#preguntas">Preguntas</a>
           </nav>
-          <Link to="/ingresar" className="lp-btn lp-btn--ghost lp-top__login">
-            Iniciar sesión
-          </Link>
+          <div className="lp-top__cta">
+            <Link to="/ingresar" className="lp-top__link">
+              Ingresar
+            </Link>
+            <Link to="/crear-cuenta" className="lp-btn lp-btn--primary lp-top__login">
+              Crear cuenta
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -51,8 +56,8 @@ export function LandingPage() {
                 <a className="lp-btn lp-btn--primary" href={TELEGRAM_BOT_URL} target="_blank" rel="noreferrer">
                   Escribirle a Matías por Telegram
                 </a>
-                <Link className="lp-btn lp-btn--ghost" to="/ingresar">
-                  Iniciar sesión
+                <Link className="lp-btn lp-btn--ghost" to="/crear-cuenta">
+                  Crear cuenta
                 </Link>
               </div>
               <p className="lp-hero__note">Probalo como si fueras un cliente: preguntá por un depto en Godoy Cruz.</p>
@@ -143,8 +148,8 @@ export function LandingPage() {
               <a className="lp-btn lp-btn--sand" href={TELEGRAM_BOT_URL} target="_blank" rel="noreferrer">
                 Abrir Telegram
               </a>
-              <Link className="lp-btn lp-btn--onDark" to="/ingresar">
-                Iniciar sesión
+              <Link className="lp-btn lp-btn--onDark" to="/crear-cuenta">
+                Crear cuenta
               </Link>
             </div>
           </div>

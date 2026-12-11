@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PublicPropiedadPage } from './features/catalogo/PublicPropiedadPage';
 import { LandingPage } from './features/landing/LandingPage';
 import { LoginPage } from './features/auth/LoginPage';
+import { RegisterPage } from './features/auth/RegisterPage';
 import { RequireAuth } from './features/auth/RequireAuth';
 
 /** El panel se carga recién al entrar: la portada queda liviana. */
@@ -19,6 +20,7 @@ export default function Root() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/ingresar" element={<LoginPage />} />
+      <Route path="/crear-cuenta" element={<RegisterPage />} />
       <Route path="/p/:propiedadId/:token" element={<PublicPropiedadPage />} />
       <Route
         path="/app/*"

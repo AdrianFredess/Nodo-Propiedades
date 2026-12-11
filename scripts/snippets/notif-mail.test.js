@@ -25,3 +25,13 @@ test('escapa HTML y descarta tipos desconocidos', () => {
   assert.match(m.html, /a &amp; b/);
   assert.strictEqual(armarMail({ tipo: 'otro' }), null);
 });
+
+test('pedido y aprobación de cuenta', () => {
+  const p = armarMail({ tipo: 'cuenta_pedida', cuenta_email: 'lucia@inmo.com', cuenta_nombre: 'Lucía', link_aprobar: 'https://x.dev/webhook/panel-cuenta?token=t&accion=aprobar', link_rechazar: 'https://x.dev/webhook/panel-cuenta?token=t&accion=rechazar' });
+  assert.strictEqual(p.asunto, 'Pedido de cuenta: lucia@inmo.com');
+  assert.match(p.html, /Aprobar cuenta/);
+  assert.match(p.html, /accion=rechazar/);
+  assert.match(p.texto, /Rechazar: https:\/\/x\.dev/);
+  const a = armarMail({ tipo: 'cuenta_aprobada', para: 'lucia@inmo.com' });
+  assert.match(a.html, /\/ingresar/);
+});
