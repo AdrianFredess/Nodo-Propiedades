@@ -45,7 +45,7 @@ services:
       - CONFIG_SESSION_PHONE_CLIENT=Nodo Propiedades
       - CONFIG_SESSION_PHONE_NAME=Chrome
       - QRCODE_LIMIT=30
-      - QRCODE_COLOR=#198754
+      - QRCODE_COLOR=#000000
       - DEL_INSTANCE=false
     volumes:
       - evolution_instances:/evolution/instances

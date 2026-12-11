@@ -12,6 +12,9 @@
  * 3. Crea la instancia en Evolution, le pone el webhook y abre una página con el QR.
  *    En el celular de "la inmobiliaria": WhatsApp → Dispositivos vinculados → Vincular.
  *
+ *    Si el celular no lee el QR: pnpm wa:conectar -- --codigo 2615551234 (el número del celular
+ *    que se vincula) y en WhatsApp → Vincular con el número de teléfono, escribís el código.
+ *
  * No es la API oficial: usalo con un número de prueba o con pocos mensajes.
  */
 const fs = require('fs');
@@ -129,12 +132,22 @@ async function main() {
     }
   }
 
+  const estado = async () => (await evo(base, key, 'GET', `/instance/connectionState/${inst}`)).json?.instance?.state;
   const lista = await evo(base, key, 'GET', `/instance/fetchInstances?instanceName=${encodeURIComponent(inst)}`);
   const existe = Array.isArray(lista.json) && lista.json.some((x) => (x.name || x.instance?.instanceName) === inst);
-  if (!existe) {
-    const c = await evo(base, key, 'POST', '/instance/create', { instanceName: inst, integration: 'WHATSAPP-BAILEYS', qrcode: true });
-    if (c.status >= 400) throw new Error('Evolution no creó la instancia: ' + JSON.stringify(c.json).slice(0, 300));
+  if (existe && (await estado()) === 'open') {
+    console.log('WhatsApp ya estaba vinculado. Listo.');
+    return;
   }
+  if (existe) {
+    // Una instancia que quedó esperando junta intentos de QR y Evolution corta al llegar al
+    // tope (QRCODE_LIMIT). Se borra y se crea de nuevo: arranca limpia.
+    await evo(base, key, 'DELETE', `/instance/logout/${inst}`).catch(() => null);
+    await evo(base, key, 'DELETE', `/instance/delete/${inst}`);
+    await sleep(1500);
+  }
+  const c = await evo(base, key, 'POST', '/instance/create', { instanceName: inst, integration: 'WHATSAPP-BAILEYS', qrcode: true });
+  if (c.status >= 400) throw new Error('Evolution no creó la instancia: ' + JSON.stringify(c.json).slice(0, 300));
   await evo(base, key, 'POST', `/webhook/set/${inst}`, {
     webhook: { enabled: true, url: webhook, byEvents: false, base64: false, events: ['MESSAGES_UPSERT', 'CONNECTION_UPDATE'] },
   });
@@ -148,10 +161,25 @@ async function main() {
   });
 
   const file = path.join(os.tmpdir(), 'nodo-whatsapp-qr.html');
-  const estado = async () => (await evo(base, key, 'GET', `/instance/connectionState/${inst}`)).json?.instance?.state;
-  if ((await estado()) === 'open') {
-    console.log('WhatsApp ya estaba vinculado. Listo.');
-    return;
+  const iCodigo = process.argv.indexOf('--codigo');
+  if (iCodigo > 0) {
+    const numero = normalizarNumeros(process.argv[iCodigo + 1] || '');
+    if (!numero || numero.includes(',')) throw new Error('Pasá un solo número: pnpm wa:conectar -- --codigo 2615551234');
+    const q = await evo(base, key, 'GET', `/instance/connect/${inst}?number=${numero}`);
+    const codigo = q.json?.pairingCode;
+    if (!codigo) throw new Error('Evolution no devolvió el código: ' + JSON.stringify(q.json).slice(0, 200));
+    console.log(`\nCódigo para vincular: ${codigo}\n`);
+    console.log('En el celular: WhatsApp → Dispositivos vinculados → Vincular un dispositivo →');
+    console.log('"Vincular con el número de teléfono" y escribí el código. Tenés unos minutos.');
+    const finCodigo = Date.now() + 4 * 60 * 1000;
+    while (Date.now() < finCodigo) {
+      if ((await estado()) === 'open') {
+        console.log('WhatsApp vinculado. Matías ya contesta a los números permitidos.');
+        return;
+      }
+      await sleep(3000);
+    }
+    throw new Error('No se vinculó en 4 minutos. Volvé a correr el comando para pedir otro código.');
   }
   let abierto = false;
   const fin = Date.now() + 4 * 60 * 1000;
