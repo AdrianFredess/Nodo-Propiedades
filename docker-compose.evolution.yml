@@ -4,7 +4,7 @@
 
 services:
   evolution-api:
-    image: evoapicloud/evolution-api:v2.2.3
+    image: evoapicloud/evolution-api:v2.3.8
     container_name: nodopropiedades-evolution-api
     restart: unless-stopped
     ports:
