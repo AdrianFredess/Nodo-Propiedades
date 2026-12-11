@@ -23,10 +23,17 @@ test('no recuerda: sin confirmar, ya pasó, muy lejos, WhatsApp', () => {
   assert.deepStrictEqual(R.elegirRecordatorios([fila({ estado: 'a_confirmar' })], AHORA, {}, 24), []);
   assert.deepStrictEqual(R.elegirRecordatorios([fila({ fecha: '2026-12-07', hora: '10:00' })], AHORA, {}, 24), []);
   assert.deepStrictEqual(R.elegirRecordatorios([fila({ fecha: '2026-12-10' })], AHORA, {}, 24), []);
-  assert.deepStrictEqual(R.elegirRecordatorios([fila({ chat_id: '5492614000000' })], AHORA, {}, 24), []);
 });
 
 test('con ventana más larga dice el día', () => {
   const r = R.elegirRecordatorios([fila({ fecha: '2026-12-10' })], AHORA, {}, 96);
   assert.match(r[0].texto, /del jueves 10 a las 16:00/);
+});
+
+test('WhatsApp: también recuerda, por el canal correcto', () => {
+  const r = R.elegirRecordatorios([fila({ chat_id: '5492614000000' })], AHORA, {}, 24);
+  assert.strictEqual(r[0].canal, 'whatsapp');
+  assert.strictEqual(R.elegirRecordatorios([fila()], AHORA, {}, 24)[0].canal, 'telegram');
+  assert.strictEqual(R.rvCanal('telegram', '5492614000000'), '');
+  assert.strictEqual(R.rvCanal('', 'abc'), '');
 });

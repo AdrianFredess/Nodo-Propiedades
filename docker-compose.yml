@@ -36,6 +36,11 @@ services:
       # App Secret de Meta. Lo usa Validar Firma Meta. No va en los JSON.
       - META_APP_SECRET=${META_APP_SECRET:-}
       - OWNER_TELEGRAM_CHAT_ID=${OWNER_TELEGRAM_CHAT_ID:-}
+      # WhatsApp por Evolution API (pnpm wa:conectar escribe estos valores en .env)
+      - EVOLUTION_API_URL=${EVOLUTION_API_URL:-http://host.docker.internal:8080}
+      - EVOLUTION_API_KEY=${EVOLUTION_API_KEY:-}
+      - EVOLUTION_INSTANCE=${EVOLUTION_INSTANCE:-nodo-propiedades}
+      - WA_DEMO_PERMITIDOS=${WA_DEMO_PERMITIDOS:-}
       # El nodo de firma usa crypto.timingSafeEqual.
       - NODE_FUNCTION_ALLOW_BUILTIN=crypto
       # Permite leer PANEL_API_TOKEN / SEGUIMIENTO_MODE / META_APP_SECRET desde nodos Code ($env.*)

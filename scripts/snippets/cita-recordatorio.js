@@ -27,8 +27,19 @@ function rvCuando(visitaMs, ahoraMs) {
 }
 
 /**
- * Visitas confirmadas que empiezan dentro de `ventanaH` horas, por Telegram, sin recordar.
- * Devuelve [{ clave, chat_id, texto }]. `recordados` es { clave: ms }.
+ * Por dónde se le escribe: Telegram (ids de hasta 11 dígitos) o WhatsApp (teléfono 549…).
+ * La hoja guarda el canal cuando lo sabe; si no, se deduce del número. '' = no se puede.
+ */
+function rvCanal(canal, chat) {
+  const c = String(canal || '').toLowerCase();
+  if ((c === 'whatsapp' || !c) && /^549\d{8,11}$/.test(chat)) return 'whatsapp';
+  if ((c === 'telegram' || !c) && /^\d{5,11}$/.test(chat)) return 'telegram';
+  return '';
+}
+
+/**
+ * Visitas confirmadas que empiezan dentro de `ventanaH` horas, sin recordar.
+ * Devuelve [{ clave, canal, chat_id, texto }]. `recordados` es { clave: ms }.
  */
 function elegirRecordatorios(rows, ahoraMs, recordados, ventanaH) {
   const out = [];
@@ -36,8 +47,8 @@ function elegirRecordatorios(rows, ahoraMs, recordados, ventanaH) {
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!r || String(r.estado || '').toLowerCase() !== 'confirmado') continue;
     const chat = String(r.chat_id || '').trim();
-    if (!/^\d{5,11}$/.test(chat)) continue; // solo Telegram (los de WhatsApp son 549…)
-    if (r.canal && String(r.canal).toLowerCase() !== 'telegram') continue;
+    const canal = rvCanal(r.canal, chat);
+    if (!canal) continue;
     const t = rvInstante(r.fecha, r.hora);
     if (!Number.isFinite(t) || t <= ahoraMs || t - ahoraMs > ventana) continue;
     const clave = [r.slot_id, r.fecha, r.hora, chat].join('|');
@@ -46,6 +57,7 @@ function elegirRecordatorios(rows, ahoraMs, recordados, ventanaH) {
     const zona = String(r.zona_propiedad || '').trim();
     out.push({
       clave,
+      canal,
       chat_id: chat,
       texto:
         'Hola' +
@@ -59,4 +71,4 @@ function elegirRecordatorios(rows, ahoraMs, recordados, ventanaH) {
   return out;
 }
 
-if (typeof module !== 'undefined') module.exports = { elegirRecordatorios, rvInstante, rvCuando };
+if (typeof module !== 'undefined') module.exports = { elegirRecordatorios, rvInstante, rvCuando, rvCanal };
