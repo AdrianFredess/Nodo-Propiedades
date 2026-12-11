@@ -119,6 +119,8 @@ export function unir(servidor: Conversacion[], local: Conversacion[], ahora = Da
   const out = servidor.map((s) => {
     const l = porChat.get(s.chatId);
     if (!l) return s;
+    // La planilla a veces devuelve la fila a mitad de una escritura: no borrar lo que ya se veía.
+    if (!s.mensajes.length && l.mensajes.length) return { ...s, mensajes: l.mensajes, ultimaActividad: l.ultimaActividad };
     const extra = l.mensajes.filter((m) => {
       if (!m.pendiente) return false;
       if (ahora - tsNum(m.ts) > 10 * 60_000) return false;

@@ -48,6 +48,10 @@ describe('bandeja', () => {
     expect(confirmado[0].mensajes[1].pendiente).toBeUndefined();
   });
 
+  it('una lectura vacía de la planilla no borra el chat que se veía', () => {
+    expect(unir([base({ mensajes: [] })], [base()])[0].mensajes).toHaveLength(1);
+  });
+
   it('un mensaje local viejo no queda para siempre', () => {
     const local = [base({ mensajes: [{ id: 'l', autor: 'asesor', texto: 'x', ts: '2026-12-11T09:00:00Z', pendiente: true }] })];
     expect(unir([base()], local, Date.parse('2026-12-11T10:00:00Z'))[0].mensajes).toHaveLength(1);
