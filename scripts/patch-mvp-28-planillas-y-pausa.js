@@ -13,6 +13,8 @@
  *    `bot_paused = 'activa'` (lo pone la Bandeja al tocar "Activar") hace que la IA responda
  *    aunque el cliente esté caliente, hasta que pida visita o haya una derivación.
  *
+ * Si se vuelve a correr patch-23 (rehace WA-01 desde Probar), correr este después.
+ *
  * Uso: node scripts/patch-mvp-28-planillas-y-pausa.js [--deploy]   (idempotente)
  */
 const { loadEnv, apiKey, request } = require('./lib/n8n-http-helper');
@@ -53,6 +55,11 @@ function patch(wf, modo) {
         n.parameters.documentId = { __rl: true, mode: 'id', value: IDS.crm };
         cambios.push(`${n.name} → CRM del panel`);
       }
+      // WA-01 se rehace copiando Probar (patch-23), que los tiene apagados: en los bots reales van prendidos.
+      if (modo === 'remap' && n.disabled) {
+        delete n.disabled;
+        cambios.push(`${n.name} prendido`);
+      }
       if (modo === 'off' && !n.disabled) {
         n.disabled = true;
         cambios.push(`${n.name} apagado (Probar no escribe clientes)`);
@@ -60,6 +67,12 @@ function patch(wf, modo) {
     }
     const code = n.parameters && n.parameters.jsCode;
     if (typeof code !== 'string') continue;
+    // WA-01: lo que leía el disparador del panel de prueba lee el de Evolution (si no, corta).
+    if (wf.nodes.some((x) => x.name === 'Normalizar Evolution') && code.includes("$('Normalizar Panel Prueba')")) {
+      n.parameters.jsCode = code.split("$('Normalizar Panel Prueba')").join("$('Normalizar Evolution')");
+      cambios.push(`${n.name}: lee el mensaje de Evolution`);
+      continue;
+    }
     let c = code;
     let tocado = false;
     const pasos = [];

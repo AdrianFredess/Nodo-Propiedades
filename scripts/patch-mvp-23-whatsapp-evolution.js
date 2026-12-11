@@ -281,6 +281,13 @@ function construir(prueba, httpTpl, codeTpl, ifTpl, webhookTpl) {
       n.parameters.jsCode = n.parameters.jsCode.split("'&canal=telegram'").join("'&canal=whatsapp'");
     }
   }
+  // Los nodos que leían el disparador del panel ("Normalizar Panel Prueba", que se quita)
+  // pasan a leer el de Evolution. Si no, el primer mensaje corta en "Transcribir Audio TG".
+  for (const n of wf.nodes) {
+    if (typeof n.parameters?.jsCode === 'string' && n.parameters.jsCode.includes("$('Normalizar Panel Prueba')")) {
+      n.parameters.jsCode = n.parameters.jsCode.split("$('Normalizar Panel Prueba')").join("$('Normalizar Evolution')");
+    }
+  }
   // Aviso a Ventas: al grupo (no al chat personal) y diciendo que viene de WhatsApp.
   const alerta = wf.nodes.find((n) => n.name === 'Telegram Alerta Owner');
   if (alerta) {
