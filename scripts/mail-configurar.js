@@ -37,9 +37,10 @@ async function main() {
   const ref = list.find((w) => w.name === 'NOTIF-01 Mails');
   if (!ref) throw new Error('Falta NOTIF-01 Mails: corré primero node scripts/patch-mvp-24-mails.js --deploy');
 
-  const email = (await preguntar('Tu Gmail (desde y hacia donde van los avisos): ')).toLowerCase();
+  // Sin preguntar (para automatizar): MAIL_CONFIG_EMAIL y MAIL_CONFIG_CLAVE en el entorno del proceso.
+  const email = (process.env.MAIL_CONFIG_EMAIL || (await preguntar('Tu Gmail (desde y hacia donde van los avisos): '))).trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Ese mail no parece válido.');
-  const clave = (await preguntar('Contraseña de aplicación de Google (16 letras): ', true)).replace(/\s+/g, '');
+  const clave = (process.env.MAIL_CONFIG_CLAVE || (await preguntar('Contraseña de aplicación de Google (16 letras): ', true))).replace(/\s+/g, '');
   if (clave.length < 16) throw new Error('La contraseña de aplicación tiene 16 letras. Creala en https://myaccount.google.com/apppasswords');
 
   const cred = await request('POST', '/api/v1/credentials', key, {
