@@ -5,6 +5,7 @@ import {
   normalizeEstadoSeguimiento,
   normalizeTemperatura,
 } from '../lib/labels';
+import { parseDate } from '../lib/time';
 import type { HistorialMensaje, Lead, LeadsPayload, Propiedad } from '../types/lead';
 import {
   useRealtime,
@@ -103,6 +104,9 @@ function recentDuplicate(
   return false;
 }
 
+/** Cuánto se respeta lo que llegó en vivo frente a una lectura de la planilla que no lo trae. */
+const VIVO_MS = 2 * 60_000;
+
 function isPendingMsg(m: HistorialMensaje): boolean {
   return m.pending === true || String(m.id).startsWith('live-');
 }
@@ -156,7 +160,14 @@ function mergeLeadsFromRefresh(
     }
     if (!local?.historial?.length) return serverLead;
 
-    // OAuth caído: no pisar historial local (WS / staticData) con caché vieja.
+    // Lo que llegó en vivo y la planilla (o su caché) todavía no trae no se pisa: con OAuth
+    // caído, nunca; si no, durante 2 minutos y solo si lo local tiene más mensajes.
+    const localReciente =
+      Date.now() - (parseDate(local.ultimaActualizacion)?.getTime() ?? 0) < VIVO_MS;
+    if (local && !sheetsBroken && localReciente && local.historial.length > serverLead.historial.length) {
+      // La planilla todavía no trae lo último que llegó en vivo: se queda lo local.
+      return { ...serverLead, historial: local.historial, lastMessage: local.lastMessage || serverLead.lastMessage, ultimaActualizacion: local.ultimaActualizacion || serverLead.ultimaActualizacion };
+    }
     if (sheetsBroken && local) {
       const localPending = local.historial.some(isPendingMsg);
       const localLonger = local.historial.length > serverLead.historial.length;
@@ -203,16 +214,16 @@ function mergeLeadsFromRefresh(
     };
   });
 
-  // Leads creados solo por WS (aún no en caché Sheets)
-  if (sheetsBroken) {
-    for (const local of prev.leads) {
-      if (seen.has(local.id)) continue;
-      if (local.chatId && seen.has(`chat:${local.chatId}`)) continue;
-      if (!local.historial.some(isPendingMsg) && local.historial.length === 0) {
-        continue;
-      }
-      leads.unshift(local);
+  // Leads creados en vivo que la planilla todavía no trae (o con OAuth caído, todos).
+  for (const local of prev.leads) {
+    if (seen.has(local.id)) continue;
+    if (local.chatId && seen.has(`chat:${local.chatId}`)) continue;
+    if (!local.historial.some(isPendingMsg) && local.historial.length === 0) {
+      continue;
     }
+    const reciente =
+      Date.now() - (parseDate(local.ultimaActualizacion)?.getTime() ?? 0) < VIVO_MS;
+    if (sheetsBroken || reciente) leads.unshift(local);
   }
 
   return { ...next, leads };
@@ -272,7 +283,7 @@ export function useLeads(options?: {
   const onRealtimeExtra = useRef(options?.onRealtimeEvent);
   onRealtimeExtra.current = options?.onRealtimeEvent;
   const wsOpen = useRef(false);
-  const refreshRef = useRef<() => Promise<Lead[]>>(async () => []);
+  const refreshRef = useRef<(fresh?: boolean) => Promise<Lead[]>>(async () => []);
   const refreshInFlight = useRef(false);
   const softRefreshTimer = useRef<number | undefined>(undefined);
   const lastSoftRefreshAt = useRef(0);
@@ -295,7 +306,7 @@ export function useLeads(options?: {
         return;
       }
       lastSoftRefreshAt.current = Date.now();
-      void refreshRef.current();
+      void refreshRef.current(true);
     }, Math.max(0, wait));
   }, []);
 
@@ -438,7 +449,7 @@ export function useLeads(options?: {
   const payloadRef = useRef<LeadsPayload | null>(null);
   payloadRef.current = payload;
 
-  const refresh = useCallback(async (): Promise<Lead[]> => {
+  const refresh = useCallback(async (fresh = false): Promise<Lead[]> => {
     if (Date.now() < backoffUntil.current) {
       return payloadRef.current?.leads ?? [];
     }
@@ -448,7 +459,7 @@ export function useLeads(options?: {
     refreshInFlight.current = true;
     let result: Lead[] = payloadRef.current?.leads ?? [];
     try {
-      const next = await fetchLeads();
+      const next = await fetchLeads(fresh);
       if (!mounted.current) return result;
 
       const rateLimited = Boolean(

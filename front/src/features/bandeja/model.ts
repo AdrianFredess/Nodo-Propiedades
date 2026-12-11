@@ -34,6 +34,9 @@ export interface Conversacion {
 
 export type FiltroBandeja = 'todas' | 'te_toca' | 'con_ia';
 
+/** Cuánto se respeta lo que llegó en vivo frente a una lectura de la planilla que no lo trae. */
+const VIVO_MS = 2 * 60_000;
+
 const CANALES: CanalOrigen[] = ['telegram', 'whatsapp', 'messenger'];
 const TEMPS: Temperatura[] = ['frio', 'tibio', 'caliente'];
 const MOTIVOS: MotivoIa[] = ['normal', 'manual', 'pausada', 'caliente'];
@@ -116,9 +119,15 @@ export function ordenar(lista: Conversacion[]): Conversacion[] {
  */
 export function unir(servidor: Conversacion[], local: Conversacion[], ahora = Date.now()): Conversacion[] {
   const porChat = new Map(local.map((c) => [c.chatId, c]));
+  const enServidor = new Set(servidor.map((c) => c.chatId));
+  const reciente = (c: Conversacion) => ahora - tsNum(c.ultimaActividad) < VIVO_MS;
   const out = servidor.map((s) => {
     const l = porChat.get(s.chatId);
     if (!l) return s;
+    // Lo que llegó en vivo y la planilla todavía no trae (lectura justo antes de que escriba).
+    if (reciente(l) && l.mensajes.length > s.mensajes.length && tsNum(l.ultimaActividad) >= tsNum(s.ultimaActividad)) {
+      return { ...s, mensajes: l.mensajes, ultimaActividad: l.ultimaActividad, ia: l.ia, motivo: l.motivo };
+    }
     // La planilla a veces devuelve la fila a mitad de una escritura: no borrar lo que ya se veía.
     if (!s.mensajes.length && l.mensajes.length) return { ...s, mensajes: l.mensajes, ultimaActividad: l.ultimaActividad };
     const extra = l.mensajes.filter((m) => {
@@ -133,6 +142,8 @@ export function unir(servidor: Conversacion[], local: Conversacion[], ahora = Da
     const ultima = mensajes[mensajes.length - 1]?.ts || s.ultimaActividad;
     return { ...s, mensajes, ultimaActividad: tsNum(ultima) > tsNum(s.ultimaActividad) ? ultima : s.ultimaActividad };
   });
+  // Chats que llegaron en vivo y la planilla todavía no trae.
+  for (const l of local) if (!enServidor.has(l.chatId) && reciente(l)) out.push(l);
   return ordenar(out);
 }
 

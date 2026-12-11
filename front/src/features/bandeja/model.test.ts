@@ -52,6 +52,19 @@ describe('bandeja', () => {
     expect(unir([base({ mensajes: [] })], [base()])[0].mensajes).toHaveLength(1);
   });
 
+  it('un chat que llegó en vivo no desaparece si la planilla todavía no lo trae', () => {
+    const ahora = Date.parse('2026-12-11T10:01:00Z');
+    const vivo = base({ chatId: '77', ultimaActividad: '2026-12-11T10:00:30Z' });
+    expect(unir([base()], [vivo], ahora).map((c) => c.chatId)).toContain('77');
+    expect(unir([base()], [{ ...vivo, ultimaActividad: '2026-12-11T09:00:00Z' }], ahora).map((c) => c.chatId)).not.toContain('77');
+  });
+
+  it('si la planilla trae menos mensajes que lo que llegó en vivo, queda lo de vivo', () => {
+    const ahora = Date.parse('2026-12-11T10:01:00Z');
+    const vivo = base({ ultimaActividad: '2026-12-11T10:00:40Z', mensajes: [...base().mensajes, { id: '1', autor: 'ia', texto: 'Hola', ts: '2026-12-11T10:00:40Z' }] });
+    expect(unir([base()], [vivo], ahora)[0].mensajes).toHaveLength(2);
+  });
+
   it('un mensaje local viejo no queda para siempre', () => {
     const local = [base({ mensajes: [{ id: 'l', autor: 'asesor', texto: 'x', ts: '2026-12-11T09:00:00Z', pendiente: true }] })];
     expect(unir([base()], local, Date.parse('2026-12-11T10:00:00Z'))[0].mensajes).toHaveLength(1);

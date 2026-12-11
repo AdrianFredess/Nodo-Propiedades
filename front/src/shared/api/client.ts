@@ -460,12 +460,19 @@ function mapPayload(data: unknown, source: 'live' | 'mock'): LeadsPayload {
   };
 }
 
-export async function fetchLeads(): Promise<LeadsPayload> {
+/**
+ * `fresh` saltea la caché de 45 s de PANEL-01: se usa después de un aviso en vivo (el bot ya
+ * escribió la planilla), para que la lista muestre al cliente nuevo sin esperar.
+ */
+export async function fetchLeads(fresh = false): Promise<LeadsPayload> {
   if (config.useMock) {
     return getMockPayload();
   }
 
-  const response = await fetch(config.leadsApiUrl, {
+  const url = fresh
+    ? config.leadsApiUrl + (config.leadsApiUrl.includes('?') ? '&' : '?') + 'fresh=1'
+    : config.leadsApiUrl;
+  const response = await fetch(url, {
     method: 'GET',
     headers: panelHeaders(),
   });
