@@ -54,6 +54,14 @@ export const config = {
     'VITE_AGENDA_URL',
     'http://localhost:5678/webhook/panel-agenda',
   ),
+  bandejaUrl: envUrl(
+    'VITE_BANDEJA_URL',
+    'http://localhost:5678/webhook/panel-bandeja',
+  ),
+  bandejaAccionUrl: envUrl(
+    'VITE_BANDEJA_ACCION_URL',
+    'http://localhost:5678/webhook/panel-bandeja-accion',
+  ),
   probarBotUrl: envUrl(
     'VITE_PROBAR_BOT_URL',
     'http://localhost:5678/webhook/bot-prueba-panel',
@@ -70,7 +78,7 @@ export const config = {
     Number(import.meta.env.VITE_POLL_INTERVAL_WS_MS) || 120_000,
 };
 
-function panelHeaders(extra?: Record<string, string>): HeadersInit {
+export function panelHeaders(extra?: Record<string, string>): HeadersInit {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     ...(extra ?? {}),

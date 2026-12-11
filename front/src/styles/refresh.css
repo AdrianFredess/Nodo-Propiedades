@@ -1335,3 +1335,96 @@
   font-size: 0.86rem;
   box-shadow: none;
 }
+
+.shell__badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--np-accent);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pantallas angostas: el menú pasa a ser una barra de una línea (antes ocupaba media pantalla). */
+@media (max-width: 1100px) {
+  .shell__nav {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    overflow: hidden;
+  }
+
+  .shell__brand {
+    flex-shrink: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .shell__brand-sub,
+  .shell__group-label {
+    display: none;
+  }
+
+  .shell__links {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 0.2rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .shell__links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .shell__group {
+    flex-direction: row;
+    gap: 0.2rem;
+  }
+
+  .shell__link {
+    white-space: nowrap;
+    padding: 0.45rem 0.65rem;
+  }
+
+  .shell__meta {
+    display: block;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .shell__meta-row,
+  .shell__meta-foot {
+    display: none;
+  }
+
+  .shell__logout {
+    margin: 0;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .shell__brand-text {
+    display: none;
+  }
+
+  .shell__link {
+    gap: 0.4rem;
+    padding: 0.45rem 0.55rem;
+    font-size: 0.86rem;
+  }
+}

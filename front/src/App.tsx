@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   Navigate,
   Route,
@@ -16,6 +16,9 @@ import { AdvisorActionBanner } from './features/notifications/AdvisorActionBanne
 import { PipelinePage } from './features/pipeline/PipelinePage';
 import { HoyPage } from './features/hoy/HoyPage';
 import { AgendaPage } from './features/agenda/AgendaPage';
+import { BandejaPage } from './features/bandeja/BandejaPage';
+import { useBandeja } from './features/bandeja/useBandeja';
+import { useBotConfig } from './shared/hooks/useBotConfig';
 import { useAgenda } from './features/agenda/useAgenda';
 import { ResumenPage } from './features/resumen/ResumenPage';
 import { useAdvisorActions } from './shared/hooks/useAdvisorActions';
@@ -102,9 +105,11 @@ export default function App() {
     pushFromEvent,
   } = useAdvisorActions();
   const [agendaKey, setAgendaKey] = useState(0);
+  const bandejaEvent = useRef<((e: RealtimeEvent) => void) | null>(null);
   const onRealtimeEvent = useCallback(
     (event: RealtimeEvent) => {
       pushFromEvent(event);
+      bandejaEvent.current?.(event);
       if (event.type === 'agenda.updated') setAgendaKey((k) => k + 1);
     },
     [pushFromEvent],
@@ -124,6 +129,10 @@ export default function App() {
     appendChatMessage,
     realtimeStatus,
   } = useLeads({ onRealtimeEvent });
+
+  const bandeja = useBandeja(realtimeStatus);
+  bandejaEvent.current = bandeja.handleEvent;
+  const asesor = String(useBotConfig()?.asesor_nombre || '').trim() || 'Matías';
 
   const { toasts, dismiss, markAllRead, unreadCount } =
     useTempNotifications(leads);
@@ -168,6 +177,7 @@ export default function App() {
               onDismissTemp={dismiss}
               onMarkTempRead={markAllRead}
               realtimeStatus={realtimeStatus}
+              bandejaPendientes={bandeja.pendientes}
             />
           }
         >
@@ -192,6 +202,10 @@ export default function App() {
                 <PipelinePage leads={leads} unreadByLead={unreadByLead} />
               </div>
             }
+          />
+          <Route
+            path="bandeja/:chatId?"
+            element={<BandejaPage bandeja={bandeja} findLead={findLead} asesor={asesor} />}
           />
           <Route
             path="catalogo"

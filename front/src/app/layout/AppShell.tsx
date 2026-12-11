@@ -5,6 +5,7 @@ import {
   Bot,
   Building2,
   CalendarDays,
+  Inbox,
   LayoutDashboard,
   MessagesSquare,
   SquareKanban,
@@ -26,10 +27,13 @@ interface AppShellProps {
   onDismissTemp?: (id: string) => void;
   onMarkTempRead?: () => void;
   realtimeStatus?: RealtimeStatus;
+  /** Chats donde la IA está pausada y el cliente espera respuesta. */
+  bandejaPendientes?: number;
 }
 
 const links: { to: string; label: string; end: boolean; icon: LucideIcon; group: 'trabajo' | 'matias' }[] = [
   { to: '/app', label: 'Mi día', end: true, icon: Sun, group: 'trabajo' },
+  { to: '/app/bandeja', label: 'Bandeja', end: false, icon: Inbox, group: 'trabajo' },
   { to: '/app/pipeline', label: 'Clientes', end: false, icon: SquareKanban, group: 'trabajo' },
   { to: '/app/agenda', label: 'Agenda', end: false, icon: CalendarDays, group: 'trabajo' },
   { to: '/app/catalogo', label: 'Propiedades', end: false, icon: Building2, group: 'trabajo' },
@@ -66,6 +70,7 @@ export function AppShell({
   onDismissTemp,
   onMarkTempRead,
   realtimeStatus = 'off',
+  bandejaPendientes = 0,
 }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -74,7 +79,9 @@ export function AppShell({
   const brandName = String(botCfg?.inmobiliaria_nombre || '').trim() || 'Nodo Propiedades';
   const asesor = String(botCfg?.asesor_nombre || '').trim() || 'Matías';
   const source = payload?.source ?? (config.useMock ? 'mock' : 'live');
-  const routeKey = location.pathname.startsWith('/app/pipeline')
+  const routeKey = location.pathname.startsWith('/app/bandeja')
+    ? 'bandeja'
+    : location.pathname.startsWith('/app/pipeline')
     ? 'pipeline'
     : location.pathname.startsWith('/app/catalogo')
       ? 'catalogo'
@@ -117,6 +124,14 @@ export function AppShell({
                     >
                       <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
                       <span>{link.label}</span>
+                      {link.to === '/app/bandeja' && bandejaPendientes > 0 ? (
+                        <span
+                          className="shell__badge"
+                          aria-label={`${bandejaPendientes} ${bandejaPendientes === 1 ? 'chat espera' : 'chats esperan'} tu respuesta`}
+                        >
+                          {bandejaPendientes}
+                        </span>
+                      ) : null}
                     </NavLink>
                   );
                 })}
