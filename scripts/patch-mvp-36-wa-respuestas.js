@@ -126,11 +126,18 @@ function patch(wf) {
   // Guarda "no reenviar las mismas fichas": si el cliente preguntó algo puntual sobre una ficha,
   // se queda la respuesta del modelo (sin fichas) en vez de "Las que te pasé entran justo en eso".
   const CANNED = "  respuestaBot = /\\d|\\bmil\\b|zona|dorm|amb|presupuesto|cochera|pileta|patio|balc/i.test(String(textoUsuario || '')) // mvp-13";
-  const PUNTUAL =
+  const PUNTUAL_V1 =
     "  respuestaBot = (/\\b(la|el)\\s+(primer|segund|tercer|cuart|[uú]ltim)|\\?/i.test(String(textoUsuario || '')) && String(respuestaBot || '').trim().length > 15 && !/^(mir[aá]|te paso|ac[aá] van|estas|con ese presupuesto)/i.test(String(respuestaBot || '').trim())) ? respuestaBot /* mvp-36: pregunta puntual */\n    : /\\d|\\bmil\\b|zona|dorm|amb|presupuesto|cochera|pileta|patio|balc/i.test(String(textoUsuario || '')) // mvp-13";
+  // Lo que contestó el modelo antes de los marcadores (###…): esa es la respuesta a la pregunta.
+  const PUNTUAL =
+    "  respuestaBot = (/\\b(la|el)\\s+(primer|segund|tercer|cuart|[uú]ltim)|\\?/i.test(String(textoUsuario || '')) && String(respuestaCompleta || '').split('###')[0].trim().length > 15) ? String(respuestaCompleta || '').split('###')[0].trim() /* mvp-36: pregunta puntual v2 */\n    : /\\d|\\bmil\\b|zona|dorm|amb|presupuesto|cochera|pileta|patio|balc/i.test(String(textoUsuario || '')) // mvp-13";
   for (const nombre of ['Parsear Respuesta Base', 'Parsear Respuesta']) {
     const n = by[nombre];
-    if (n && n.parameters.jsCode.includes(CANNED) && !n.parameters.jsCode.includes('/* mvp-36: pregunta puntual */')) {
+    if (!n) continue;
+    if (n.parameters.jsCode.includes(PUNTUAL_V1)) {
+      n.parameters.jsCode = n.parameters.jsCode.replace(PUNTUAL_V1, () => PUNTUAL);
+      cambios.push(`${nombre}: pregunta puntual (usa la respuesta del modelo)`);
+    } else if (n.parameters.jsCode.includes(CANNED) && !n.parameters.jsCode.includes('/* mvp-36: pregunta puntual')) {
       n.parameters.jsCode = n.parameters.jsCode.replace(CANNED, () => PUNTUAL);
       cambios.push(`${nombre}: pregunta puntual no se pisa`);
     }
