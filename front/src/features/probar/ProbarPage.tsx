@@ -26,11 +26,23 @@ function derivLabel(d: string | undefined): string {
   return 'Responde Matías solo';
 }
 
+type FichaPrueba = {
+  id: string;
+  titulo: string;
+  precio?: string;
+  operacion?: string;
+  descripcion?: string;
+  foto?: string;
+  link?: string;
+};
+
 type ChatTurn = {
   id: string;
   role: 'user' | 'bot';
   nota?: boolean;
   text: string;
+  fichas?: FichaPrueba[];
+  cierre?: string;
   temperatura?: string;
   derivacion?: string;
   motivo?: string;
@@ -70,6 +82,11 @@ export function ProbarPage() {
     setTurns((t) => [...t, userTurn]);
     setInput('');
     try {
+      const prevFichas = [...turns]
+        .reverse()
+        .find((t) => t.role === 'bot' && Array.isArray(t.fichas) && t.fichas.length)
+        ?.fichas?.map((f) => String(f.id || '').toUpperCase())
+        .filter(Boolean);
       const r = await fetch(config.probarBotUrl, {
         method: 'POST',
         headers: panelHeaders(),
@@ -77,35 +94,62 @@ export function ProbarPage() {
           chat_id: chatId,
           text,
           nombre: 'Dueño prueba',
+          fichas_previas: prevFichas || [],
         }),
       });
-      const j = (await r.json()) as {
+      const raw = await r.text();
+      let j: {
         ok?: boolean;
         respuesta?: string;
+        cierre?: string;
+        fichas?: FichaPrueba[];
         temperatura?: string;
         derivacion?: string;
         motivo?: string;
         error?: string;
-      };
-      if (!r.ok || j.ok === false) {
-        setError('Matías no pudo responder esta vez. Probá de nuevo en unos segundos.');
+      } = {};
+      try {
+        j = raw ? (JSON.parse(raw) as typeof j) : {};
+      } catch {
+        setError(
+          r.ok
+            ? 'n8n respondió raro (no era JSON). Probá de nuevo en unos segundos.'
+            : `n8n no contestó bien (HTTP ${r.status}). Revisá que el bot de prueba esté activo.`,
+        );
         return;
       }
+      if (!r.ok || j.ok === false) {
+        setError(
+          j.error === 'unauthorized'
+            ? 'El panel no tiene permiso (token). Revisá VITE_PANEL_API_TOKEN.'
+            : 'Matías no pudo responder esta vez. Probá de nuevo en unos segundos.',
+        );
+        return;
+      }
+      const fichas = Array.isArray(j.fichas)
+        ? j.fichas.filter((f) => f && String(f.titulo || f.id || '').trim())
+        : [];
+      const reply =
+        String(j.respuesta || '').trim() ||
+        'Matías no le contesta: este cliente ya está listo para comprar o pidió una persona, así que te lo pasó a vos. En el chat real te llega el aviso al grupo Ventas.';
       setTurns((t) => [
         ...t,
         {
           id: `b-${Date.now()}`,
           role: 'bot',
-          text: String(j.respuesta || '').trim() ||
-            'Matías no le contesta: este cliente ya está listo para comprar o pidió una persona, así que te lo pasó a vos. En el chat real te llega el aviso al grupo Ventas.',
+          text: reply,
           nota: !String(j.respuesta || '').trim(),
+          fichas: fichas.length ? fichas : undefined,
+          cierre: String(j.cierre || '').trim() || undefined,
           temperatura: j.temperatura ? String(j.temperatura) : undefined,
           derivacion: j.derivacion ? String(j.derivacion) : undefined,
           motivo: j.motivo ? String(j.motivo) : undefined,
         },
       ]);
     } catch {
-      setError('El sistema no respondió. Revisá que esté todo prendido.');
+      setError(
+        'No pudo conectar con n8n. Confirmá que esté prendido en :5678 y recargá esta página.',
+      );
     } finally {
       setBusy(false);
     }
@@ -143,8 +187,36 @@ export function ProbarPage() {
               </div>
             ) : (
               turns.map((t) => (
-                <div key={t.id} className={`probar2__msg probar2__msg--${t.role}${t.nota ? ' probar2__msg--nota' : ''}`}>
-                  {t.text}
+                <div key={t.id} className={`probar2__bubble-wrap probar2__bubble-wrap--${t.role}`}>
+                  <div className={`probar2__msg probar2__msg--${t.role}${t.nota ? ' probar2__msg--nota' : ''}`}>
+                    {t.text}
+                  </div>
+                  {t.fichas?.length ? (
+                    <div className="probar2__fichas">
+                      {t.fichas.map((f) => (
+                        <article key={f.id} className="probar2__ficha">
+                          {f.foto ? (
+                            <img className="probar2__ficha-foto" src={f.foto} alt="" loading="lazy" />
+                          ) : null}
+                          <div className="probar2__ficha-body">
+                            <strong>{f.titulo}</strong>
+                            <span>
+                              {[f.operacion || 'Venta', f.precio].filter(Boolean).join(': ')}
+                            </span>
+                            {f.descripcion ? <p>{f.descripcion}</p> : null}
+                            {f.link ? (
+                              <a href={f.link} target="_blank" rel="noreferrer">
+                                Ver ficha
+                              </a>
+                            ) : null}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                  {t.cierre ? (
+                    <div className="probar2__msg probar2__msg--bot">{t.cierre}</div>
+                  ) : null}
                 </div>
               ))
             )}

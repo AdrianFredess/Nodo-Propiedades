@@ -60,7 +60,7 @@
         240
       ],
       "parameters": {
-        "jsCode": "// CITA-01 · Armar HTML Form (mvp-08). Turnos libres de los próximos 14 días, agrupados por día.\nconst q = $('Webhook Form GET').first().json.query || {};\nconst esc = (s) =>\n  String(s || '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;');\nconst chatId = String(q.chat_id || q.chatId || '').trim();\nconst nombre = String(q.nombre || '').trim();\nconst zona = String(q.zona || q.propiedad || '').trim();\nconst canal = String(q.canal || 'telegram').trim();\n\nconst DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];\nconst MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];\nconst now = new Date();\nconst limite = new Date(now.getTime() + 14 * 86400000);\nconst fechaDe = (r) => {\n  const m = String(r.fecha || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  const h = String(r.hora || '00:00').match(/^(\\d{1,2}):(\\d{2})/);\n  if (!m) return null;\n  return new Date(+m[1], +m[2] - 1, +m[3], h ? +h[1] : 0, h ? +h[2] : 0);\n};\n\nconst rows = $input.all().map((i) => i.json).filter((r) => r && !r.error);\nconst libres = rows\n  .filter((r) => String(r.estado || '').toLowerCase() === 'libre')\n  .map((r) => ({ r, d: fechaDe(r) }))\n  .filter((x) => x.d && x.d.getTime() > now.getTime() + 60 * 60000 && x.d < limite)\n  .sort((a, b) => a.d - b.d);\n\nconst porDia = new Map();\nfor (const x of libres) {\n  const k = String(x.r.fecha);\n  if (!porDia.has(k)) porDia.set(k, { d: x.d, items: [] });\n  porDia.get(k).items.push(x.r);\n}\n\nconst hoyK = now.toDateString();\nconst mananaK = new Date(now.getTime() + 86400000).toDateString();\nlet bloques = '';\nfor (const [, g] of porDia) {\n  const ds = g.d.toDateString();\n  const titulo =\n    ds === hoyK ? 'Hoy' : ds === mananaK ? 'Mañana' : DIAS[g.d.getDay()][0].toUpperCase() + DIAS[g.d.getDay()].slice(1);\n  bloques +=\n    '<fieldset class=\"day\"><legend>' +\n    titulo +\n    ' <span>' +\n    g.d.getDate() +\n    ' ' +\n    MESES[g.d.getMonth()] +\n    '</span></legend><div class=\"slots\">' +\n    g.items\n      .map((r) => {\n        const id = esc(r.slot_id);\n        return (\n          '<label class=\"slot\"><input type=\"radio\" name=\"slot_id\" value=\"' +\n          id +\n          '\" required/><span>' +\n          esc(r.hora) +\n          '</span></label>'\n        );\n      })\n      .join('') +\n    '</div></fieldset>';\n}\nif (!bloques) {\n  bloques =\n    '<p class=\"empty\">Por ahora no quedan horarios libres. Escribinos por el chat y te ofrecemos otro día.</p>';\n}\n\n// Relativo: funciona igual abierto desde localhost o desde el dominio público.\nconst action = '/webhook/cita-submit';\nconst html = `<!DOCTYPE html>\n<html lang=\"es\"><head>\n<meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>\n<title>Elegí tu visita · Nodo Propiedades</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/>\n<link href=\"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;600;700&display=swap\" rel=\"stylesheet\"/>\n<style>\n:root{--brand:#123f35;--deep:#0b2b24;--sand:#b5803a;--ink:#1b211e;--muted:#667069;--line:#e3e0d7;--bg:#f7f5f0}\n*{box-sizing:border-box}\nbody{margin:0;font-family:Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink)}\nheader{background:var(--deep);color:#f3efe6;padding:22px 20px 70px}\n.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;max-width:520px;margin:0 auto}\n.brand i{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-style:normal;color:var(--sand)}\n.card{max-width:520px;margin:-52px auto 32px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px 22px;box-shadow:0 10px 30px rgba(27,33,30,.08)}\nh1{font-family:Fraunces,Georgia,serif;font-size:1.6rem;margin:0 0 6px;letter-spacing:-.02em}\np.lead{margin:0 0 18px;color:var(--muted);line-height:1.5}\n.day{border:0;padding:0;margin:0 0 14px}\n.day legend{font-weight:700;margin-bottom:8px;font-size:.95rem}\n.day legend span{color:var(--muted);font-weight:600;margin-left:4px}\n.slots{display:flex;flex-wrap:wrap;gap:8px}\n.slot input{position:absolute;opacity:0;pointer-events:none}\n.slot span{display:inline-block;padding:10px 16px;border:1px solid var(--line);border-radius:12px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;background:#fbfaf7}\n.slot input:checked+span{background:var(--brand);border-color:var(--brand);color:#fff}\n.slot input:focus-visible+span{outline:3px solid rgba(181,128,58,.45)}\nlabel.f{display:block;font-size:.85rem;margin:14px 0 6px;font-weight:700}\ninput.t,textarea{width:100%;padding:12px 13px;border:1px solid #d3cfc3;border-radius:12px;font:inherit;background:#fff}\nbutton{margin-top:20px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;font-size:1rem;cursor:pointer}\nbutton:disabled{opacity:.45;cursor:not-allowed}\n.empty{background:#fbf2df;border:1px solid #ecd2a0;border-radius:12px;padding:12px;color:#6f4a0f}\n.foot{text-align:center;color:var(--muted);font-size:.8rem;margin-top:14px}\n</style></head><body>\n<header><div class=\"brand\"><i>⌂</i> Nodo Propiedades</div></header>\n<main class=\"card\">\n<h1>Elegí cuándo querés verla</h1>\n<p class=\"lead\">${nombre ? 'Hola ' + esc(nombre.split(' ')[0]) + '! ' : ''}Tocá el horario que te quede mejor. Te confirmamos por el chat.</p>\n<form method=\"POST\" action=\"${action}\">\n<input type=\"hidden\" name=\"chat_id\" value=\"${esc(chatId)}\"/>\n<input type=\"hidden\" name=\"canal\" value=\"${esc(canal)}\"/>\n${bloques}\n<label class=\"f\" for=\"nombre\">Tu nombre</label>\n<input class=\"t\" id=\"nombre\" name=\"nombre\" required autocomplete=\"name\" value=\"${esc(nombre)}\"/>\n<label class=\"f\" for=\"tel\">Teléfono o WhatsApp</label>\n<input class=\"t\" id=\"tel\" name=\"telefono\" required inputmode=\"tel\" autocomplete=\"tel\" placeholder=\"261 555 1234\"/>\n<label class=\"f\" for=\"prop\">Qué propiedad querés ver</label>\n<input class=\"t\" id=\"prop\" name=\"zona_propiedad\" value=\"${esc(zona)}\" placeholder=\"Ej. la casa de Chacras\"/>\n<label class=\"f\" for=\"com\">Algo más que tengamos que saber (opcional)</label>\n<textarea id=\"com\" name=\"comentario\" rows=\"2\"></textarea>\n<button type=\"submit\" ${libres.length ? '' : 'disabled'}>Pedir esta visita</button>\n<p class=\"foot\">Nodo Propiedades · Mendoza</p>\n</form>\n</main></body></html>`;\nreturn [{ json: { html, libres: libres.length } }];\n"
+        "jsCode": "// CITA-01 · Armar HTML Form (mvp-08). Turnos libres de los próximos 14 días, agrupados por día.\nconst q = $('Webhook Form GET').first().json.query || {};\nconst esc = (s) =>\n  String(s || '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;');\nconst chatId = String(q.chat_id || q.chatId || '').trim();\nconst nombre = String(q.nombre || '').trim();\nconst zona = String(q.zona || q.propiedad || '').trim();\nconst canal = String(q.canal || 'telegram').trim();\n\nconst DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];\nconst MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];\nconst now = new Date();\nconst limite = new Date(now.getTime() + 14 * 86400000);\nconst fechaDe = (r) => {\n  const m = String(r.fecha || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  const h = String(r.hora || '00:00').match(/^(\\d{1,2}):(\\d{2})/);\n  if (!m) return null;\n  return new Date(+m[1], +m[2] - 1, +m[3], h ? +h[1] : 0, h ? +h[2] : 0);\n};\n\nconst rows = $input.all().map((i) => i.json).filter((r) => r && !r.error);\nconst libres = rows\n  .filter((r) => String(r.estado || '').toLowerCase() === 'libre')\n  .map((r) => ({ r, d: fechaDe(r) }))\n  .filter((x) => x.d && x.d.getTime() > now.getTime() + 60 * 60000 && x.d < limite)\n  .sort((a, b) => a.d - b.d);\n\nconst porDia = new Map();\nfor (const x of libres) {\n  const k = String(x.r.fecha);\n  if (!porDia.has(k)) porDia.set(k, { d: x.d, items: [] });\n  porDia.get(k).items.push(x.r);\n}\n\nconst hoyK = now.toDateString();\nconst mananaK = new Date(now.getTime() + 86400000).toDateString();\nlet bloques = '';\nfor (const [, g] of porDia) {\n  const ds = g.d.toDateString();\n  const titulo =\n    ds === hoyK ? 'Hoy' : ds === mananaK ? 'Mañana' : DIAS[g.d.getDay()][0].toUpperCase() + DIAS[g.d.getDay()].slice(1);\n  bloques +=\n    '<fieldset class=\"day\"><legend>' +\n    titulo +\n    ' <span>' +\n    g.d.getDate() +\n    ' ' +\n    MESES[g.d.getMonth()] +\n    '</span></legend><div class=\"slots\">' +\n    g.items\n      .map((r) => {\n        const id = esc(r.slot_id);\n        return (\n          '<label class=\"slot\"><input type=\"radio\" name=\"slot_id\" value=\"' +\n          id +\n          '\" required/><span>' +\n          esc(r.hora) +\n          '</span></label>'\n        );\n      })\n      .join('') +\n    '</div></fieldset>';\n}\nif (!bloques) {\n  bloques =\n    '<p class=\"empty\">Por ahora no quedan horarios libres. Escribinos por el chat y te ofrecemos otro día.</p>';\n}\n\n// Relativo: funciona igual abierto desde localhost o desde el dominio público.\nconst action = '/webhook/cita-submit';\nconst html = `<!DOCTYPE html>\n<html lang=\"es\"><head>\n<meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>\n<title>Elegí tu visita · Nodo Propiedades</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/>\n<link href=\"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;600;700&display=swap\" rel=\"stylesheet\"/>\n<style>\n:root{--brand:#123f35;--deep:#0b2b24;--sand:#b5803a;--ink:#1b211e;--muted:#667069;--line:#e3e0d7;--bg:#f7f5f0}\n*{box-sizing:border-box}\nbody{margin:0;font-family:Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink)}\nheader{background:var(--deep);color:#f3efe6;padding:22px 20px 70px}\n.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;max-width:520px;margin:0 auto}\n.brand i{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-style:normal;color:var(--sand)}\n.card{max-width:520px;margin:-52px auto 32px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px 22px;box-shadow:0 10px 30px rgba(27,33,30,.08)}\nh1{font-family:Fraunces,Georgia,serif;font-size:1.6rem;margin:0 0 6px;letter-spacing:-.02em}\np.lead{margin:0 0 18px;color:var(--muted);line-height:1.5}\n.day{border:0;padding:0;margin:0 0 14px}\n.day legend{font-weight:700;margin-bottom:8px;font-size:.95rem}\n.day legend span{color:var(--muted);font-weight:600;margin-left:4px}\n.slots{display:flex;flex-wrap:wrap;gap:8px}\n.slot input{position:absolute;opacity:0;pointer-events:none}\n.slot span{display:inline-block;padding:10px 16px;border:1px solid var(--line);border-radius:12px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;background:#fbfaf7}\n.slot input:checked+span{background:var(--brand);border-color:var(--brand);color:#fff}\n.slot input:focus-visible+span{outline:3px solid rgba(181,128,58,.45)}\nlabel.f{display:block;font-size:.85rem;margin:14px 0 6px;font-weight:700}\ninput.t,textarea{width:100%;padding:12px 13px;border:1px solid #d3cfc3;border-radius:12px;font:inherit;background:#fff}\nbutton{margin-top:20px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;font-size:1rem;cursor:pointer}\nbutton:disabled{opacity:.45;cursor:not-allowed}\n.empty{background:#fbf2df;border:1px solid #ecd2a0;border-radius:12px;padding:12px;color:#6f4a0f}\n.foot{text-align:center;color:var(--muted);font-size:.8rem;margin-top:14px}\n</style></head><body>\n<header><div class=\"brand\"><i>⌂</i> Nodo Propiedades</div></header>\n<main class=\"card\">\n<h1>Elegí cuándo querés verla</h1>\n<p class=\"lead\">${nombre ? 'Hola ' + esc(nombre.split(' ')[0]) + '! ' : ''}Tocá el horario que te quede mejor. Te confirmamos por mail y por el chat.</p>\n<form method=\"POST\" action=\"${action}\">\n<input type=\"hidden\" name=\"chat_id\" value=\"${esc(chatId)}\"/>\n<input type=\"hidden\" name=\"canal\" value=\"${esc(canal)}\"/>\n${bloques}\n<label class=\"f\" for=\"nombre\">Tu nombre</label>\n<input class=\"t\" id=\"nombre\" name=\"nombre\" required autocomplete=\"name\" value=\"${esc(nombre)}\"/>\n<label class=\"f\" for=\"tel\">Teléfono o WhatsApp</label>\n<input class=\"t\" id=\"tel\" name=\"telefono\" required inputmode=\"tel\" autocomplete=\"tel\" placeholder=\"261 555 1234\" value=\"${esc(canal === 'whatsapp' && chatId ? chatId : '')}\"/>\n<label class=\"f\" for=\"email\">Tu email</label>\n<input class=\"t\" id=\"email\" name=\"email\" type=\"email\" required autocomplete=\"email\" placeholder=\"tunombre@mail.com\"/>\n<label class=\"f\" for=\"prop\">Qué propiedad querés ver</label>\n<input class=\"t\" id=\"prop\" name=\"zona_propiedad\" value=\"${esc(zona)}\" placeholder=\"Ej. la casa de Chacras\"/>\n<label class=\"f\" for=\"com\">Algo más que tengamos que saber (opcional)</label>\n<textarea id=\"com\" name=\"comentario\" rows=\"2\"></textarea>\n<button type=\"submit\" ${libres.length ? '' : 'disabled'}>Pedir esta visita</button>\n<p class=\"foot\">Nodo Propiedades · Mendoza</p>\n</form>\n</main></body></html>`;\nreturn [{ json: { html, libres: libres.length } }];\n"
       }
     },
     {
@@ -114,7 +114,7 @@
         680
       ],
       "parameters": {
-        "jsCode": "const root = $input.first().json;\nconst body = root.body && typeof root.body === 'object' ? root.body : root;\nconst get = (k) => String(body[k] || '').trim();\nconst slot_id = get('slot_id');\nconst row = {\n  ok: Boolean(slot_id && get('nombre') && get('telefono')),\n  slot_id,\n  chat_id: get('chat_id'),\n  canal: get('canal') || 'telegram',\n  nombre: get('nombre'),\n  telefono: get('telefono'),\n  email: get('email'),\n  zona_propiedad: get('zona_propiedad'),\n  comentario: get('comentario'),\n  recibido_at: new Date().toISOString(),\n  error: !slot_id ? 'slot_requerido' : (!get('nombre') || !get('telefono') ? 'faltan_campos' : ''),\n};\nreturn [{ json: row }];"
+        "jsCode": "const root = $input.first().json;\nconst body = root.body && typeof root.body === 'object' ? root.body : root;\nconst get = (k) => String(body[k] || '').trim();\nconst slot_id = get('slot_id');\nconst email = get('email');\nconst emailOk = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);\nconst row = {\n  ok: Boolean(slot_id && get('nombre') && get('telefono') && emailOk),\n  slot_id,\n  chat_id: get('chat_id'),\n  canal: get('canal') || 'telegram',\n  nombre: get('nombre'),\n  telefono: get('telefono'),\n  email,\n  zona_propiedad: get('zona_propiedad'),\n  comentario: get('comentario'),\n  recibido_at: new Date().toISOString(),\n  error: !slot_id\n    ? 'slot_requerido'\n    : !get('nombre') || !get('telefono')\n      ? 'faltan_campos'\n      : !emailOk\n        ? 'email_invalido'\n        : '',\n};\nreturn [{ json: row }];\n"
       }
     },
     {
@@ -239,7 +239,7 @@
             "nombre": "={{ $json.nombre }}",
             "telefono": "={{ $json.telefono }}",
             "zona_propiedad": "={{ $json.zona_propiedad }}",
-            "comentario": "={{ $json.comentario }}",
+            "comentario": "={{ [$json.email ? ('email: ' + $json.email) : '', $json.comentario].filter(Boolean).join(' · ') }}",
             "creado_at": "={{ $json.recibido_at }}"
           }
         },
@@ -252,31 +252,27 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2060,
-        760
+        2280,
+        300
       ],
       "onError": "continueRegularOutput",
       "parameters": {
         "method": "POST",
-        "url": "https://formsubmit.co/ajax/adrianfredes12@gmail.com",
+        "url": "http://127.0.0.1:5678/webhook/notif-mail",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "Content-Type",
-              "value": "application/json"
-            },
-            {
-              "name": "Accept",
-              "value": "application/json"
+              "name": "X-Panel-Token",
+              "value": "={{ $env.PANEL_API_TOKEN || \"\" }}"
             }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ name: $json.nombre || 'Lead', email: $json.email || 'noreply@nodopropiedades.local', _subject: 'VISITA A CONFIRMAR — ' + ($json.fecha||'') + ' ' + ($json.hora||'') + ' — ' + ($json.nombre||''), message: 'Pedido de visita (a confirmar)\\n\\nTurno: ' + ($json.fecha||'') + ' ' + ($json.hora||'') + '\\nSlot: ' + ($json.slot_id||'') + '\\nNombre: ' + ($json.nombre||'') + '\\nTel: ' + ($json.telefono||'') + '\\nEmail: ' + ($json.email||'') + '\\nZona/Prop: ' + ($json.zona_propiedad||'') + '\\nComentario: ' + ($json.comentario||'') + '\\nChat: ' + ($json.chat_id||'') + '\\nCanal: ' + ($json.canal||'') + '\\n\\nEn Agenda_Visitas quedó estado=a_confirmar. Confirmá o liberá el slot.' }) }}",
+        "jsonBody": "={{ JSON.stringify({ tipo: 'visita_pedida', canal: $('Validar Slot Libre').first().json.canal || 'telegram', chat_id: String($('Validar Slot Libre').first().json.chat_id || ''), nombre: $('Validar Slot Libre').first().json.nombre || '', fecha: $('Validar Slot Libre').first().json.fecha, hora: $('Validar Slot Libre').first().json.hora, propiedad: $('Validar Slot Libre').first().json.zona_propiedad || '', telefono: $('Validar Slot Libre').first().json.telefono || '', email: $('Validar Slot Libre').first().json.email || '' }) }}",
         "options": {
-          "timeout": 15000,
+          "timeout": 8000,
           "response": {
             "response": {
               "neverError": true
@@ -343,7 +339,7 @@
         760
       ],
       "parameters": {
-        "jsCode": "// CITA-01 · HTML Gracias (mvp-08)\nconst j = $json;\nconst ok = j.ok !== false && !j.error;\nconst DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];\nconst MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];\nconst m = String(j.fecha || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\nconst cuando = m\n  ? (() => {\n      const d = new Date(+m[1], +m[2] - 1, +m[3]);\n      return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] + ' a las ' + String(j.hora || '');\n    })()\n  : String(j.fecha || '') + ' ' + String(j.hora || '');\nconst base =\n  '<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>' +\n  '<link href=\"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;700&display=swap\" rel=\"stylesheet\"/>' +\n  '<style>body{margin:0;font-family:Manrope,system-ui,sans-serif;background:#f7f5f0;color:#1b211e;display:grid;place-items:center;min-height:100vh;padding:20px;box-sizing:border-box}' +\n  '.c{background:#fff;border:1px solid #e3e0d7;border-radius:18px;padding:30px 26px;max-width:440px;text-align:center;box-shadow:0 10px 30px rgba(27,33,30,.08)}' +\n  'h1{font-family:Fraunces,Georgia,serif;margin:0 0 10px;font-size:1.6rem}p{color:#667069;line-height:1.5;margin:0 0 8px}strong{color:#1b211e}' +\n  '.ok{width:54px;height:54px;border-radius:50%;background:#e5f3ec;color:#2f7a55;display:grid;place-items:center;font-size:28px;margin:0 auto 14px}' +\n  'a{display:inline-block;margin-top:12px;color:#123f35;font-weight:700}</style></head><body><div class=\"c\">';\nconst html = ok\n  ? base +\n    '<div class=\"ok\">✓</div><h1>¡Listo!</h1><p>Pediste la visita para el <strong>' +\n    cuando +\n    '</strong>.</p><p>En un rato te confirmamos por el chat.</p></div></body></html>'\n  : base +\n    '<h1>Ese horario se acaba de ocupar</h1><p>Volvé atrás y elegí otro. Si no te sirve ninguno, escribinos por el chat.</p><a href=\"javascript:history.back()\">Elegir otro horario</a></div></body></html>';\nreturn [{ json: { ...j, html } }];\n"
+        "jsCode": "// CITA-01 · HTML Gracias (mvp-08)\nconst j = $json;\nconst ok = j.ok !== false && !j.error;\nconst DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];\nconst MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];\nconst m = String(j.fecha || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\nconst cuando = m\n  ? (() => {\n      const d = new Date(+m[1], +m[2] - 1, +m[3]);\n      return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] + ' a las ' + String(j.hora || '');\n    })()\n  : String(j.fecha || '') + ' ' + String(j.hora || '');\nconst base =\n  '<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>' +\n  '<link href=\"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;700&display=swap\" rel=\"stylesheet\"/>' +\n  '<style>body{margin:0;font-family:Manrope,system-ui,sans-serif;background:#f7f5f0;color:#1b211e;display:grid;place-items:center;min-height:100vh;padding:20px;box-sizing:border-box}' +\n  '.c{background:#fff;border:1px solid #e3e0d7;border-radius:18px;padding:30px 26px;max-width:440px;text-align:center;box-shadow:0 10px 30px rgba(27,33,30,.08)}' +\n  'h1{font-family:Fraunces,Georgia,serif;margin:0 0 10px;font-size:1.6rem}p{color:#667069;line-height:1.5;margin:0 0 8px}strong{color:#1b211e}' +\n  '.ok{width:54px;height:54px;border-radius:50%;background:#e5f3ec;color:#2f7a55;display:grid;place-items:center;font-size:28px;margin:0 auto 14px}' +\n  'a{display:inline-block;margin-top:12px;color:#123f35;font-weight:700}</style></head><body><div class=\"c\">';\nconst html = ok\n  ? base +\n    '<div class=\"ok\">✓</div><h1>¡Listo!</h1><p>Pediste la visita para el <strong>' +\n    cuando +\n    '</strong>.</p><p>Te mandamos la confirmación por mail y por el chat. En un rato Adrián te confirma el horario.</p></div></body></html>'\n  : base +\n    '<h1>Ese horario se acaba de ocupar</h1><p>Volvé atrás y elegí otro. Si no te sirve ninguno, escribinos por el chat.</p><a href=\"javascript:history.back()\">Elegir otro horario</a></div></body></html>';\nreturn [{ json: { ...j, html } }];\n"
       }
     },
     {
@@ -491,6 +487,170 @@
       "parameters": {
         "jsCode": "return [{ json: { ...$('Validar Slot Libre').first().json, ok: true, error: '' } }];"
       }
+    },
+    {
+      "id": "37e6825e-f1f0-4fa3-a04b-1ecb69cdc685",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2280,
+        120
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5678/webhook/notif-mail",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Panel-Token",
+              "value": "={{ $env.PANEL_API_TOKEN || \"\" }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tipo: 'visita_cliente', para: String($('Validar Slot Libre').first().json.email || ''), canal: $('Validar Slot Libre').first().json.canal || 'telegram', chat_id: String($('Validar Slot Libre').first().json.chat_id || ''), nombre: $('Validar Slot Libre').first().json.nombre || '', fecha: $('Validar Slot Libre').first().json.fecha, hora: $('Validar Slot Libre').first().json.hora, propiedad: $('Validar Slot Libre').first().json.zona_propiedad || '' }) }}",
+        "options": {
+          "timeout": 8000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "Email Cliente Visita"
+    },
+    {
+      "id": "70451596-ff4f-4b4f-a4a0-9cf4955dbeb3",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2280,
+        740
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "version": 2,
+            "typeValidation": "loose",
+            "caseSensitive": true,
+            "leftValue": ""
+          },
+          "conditions": [
+            {
+              "id": "3c0caa48-b1ec-4ba4-a771-e7dd3d96816d",
+              "leftValue": "={{ String($('Validar Slot Libre').first().json.canal || '').toLowerCase() === 'whatsapp' || /^549\\d{8,11}$/.test(String($('Validar Slot Libre').first().json.chat_id || '')) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "IF Avisar Cliente WA"
+    },
+    {
+      "id": "62d9772d-0c74-45d6-9094-3d5292a7eca3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2520,
+        740
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.EVOLUTION_API_URL || 'http://host.docker.internal:8080') + '/message/sendText/' + ($env.EVOLUTION_INSTANCE || 'nodo-propiedades') }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.EVOLUTION_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: String($('Validar Slot Libre').first().json.chat_id || $('Validar Slot Libre').first().json.telefono || '').replace(/\\D/g, ''), text: (() => { const v = $('Validar Slot Libre').first().json; const D = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado']; const M = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']; const m = String(v.fecha||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/); const cuando = m ? (D[new Date(+m[1], +m[2]-1, +m[3]).getDay()] + ' ' + (+m[3]) + ' de ' + M[+m[2]-1] + ' a las ' + v.hora) : ((v.fecha||'') + ' ' + (v.hora||'')); const nom = String(v.nombre||'').split(' ')[0] || ''; return (nom ? ('Listo ' + nom + '. ') : 'Listo. ') + 'Pediste la visita para el ' + cuando + '.' + (v.email ? ' Te mandamos también un mail a ' + v.email + '.' : '') + ' Adrián te confirma por acá en un rato.'; })(), delay: 1200 }) }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "Evolution Avisar Cliente"
+    },
+    {
+      "id": "78a338c1-6a34-4fe6-804a-f82de8be95c8",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2280,
+        940
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "version": 2,
+            "typeValidation": "loose",
+            "caseSensitive": true,
+            "leftValue": ""
+          },
+          "conditions": [
+            {
+              "id": "cadc336d-4ae8-4db3-8cfb-f1205d501817",
+              "leftValue": "={{ String($('Validar Slot Libre').first().json.canal || '').toLowerCase() !== 'whatsapp' && String($('Validar Slot Libre').first().json.chat_id || '') !== '' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "IF Avisar Cliente TG"
+    },
+    {
+      "id": "e04cb919-7ca0-4dc3-b5e3-94a6f0842406",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2520,
+        940
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "__SET_TELEGRAM_CREDENTIAL_ID__",
+          "name": "Telegram Bot Inmobiliaria"
+        }
+      },
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "={{ $('Validar Slot Libre').first().json.chat_id }}",
+        "text": "={{ (() => {\n  const v = $('Validar Slot Libre').first().json;\n  const D = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];\n  const M = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];\n  const m = String(v.fecha||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  const cuando = m\n    ? (D[new Date(+m[1], +m[2]-1, +m[3]).getDay()] + ' ' + (+m[3]) + ' de ' + M[+m[2]-1] + ' a las ' + v.hora)\n    : ((v.fecha||'') + ' ' + (v.hora||''));\n  const nom = String(v.nombre||'').split(' ')[0] || '';\n  return (nom ? ('Listo ' + nom + '. ') : 'Listo. ')\n    + 'Pediste la visita para el ' + cuando + '.'\n    + (v.email ? ' Te mandamos también un mail a ' + v.email + '.' : '')\n    + ' Adrián te confirma por acá en un rato.';\n})() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "name": "Telegram Avisar Cliente"
     }
   ],
   "connections": {
@@ -596,6 +756,26 @@
             "node": "Marcar Lead Cita",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Email Cita Gmail",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email Cliente Visita",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF Avisar Cliente WA",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF Avisar Cliente TG",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -653,6 +833,30 @@
             "index": 0
           }
         ]
+      ]
+    },
+    "IF Avisar Cliente WA": {
+      "main": [
+        [
+          {
+            "node": "Evolution Avisar Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "IF Avisar Cliente TG": {
+      "main": [
+        [
+          {
+            "node": "Telegram Avisar Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },

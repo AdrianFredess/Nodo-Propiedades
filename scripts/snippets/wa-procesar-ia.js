@@ -86,11 +86,27 @@ const forzarStockClasificador =
     debeMostrar);
 
 const mostrarRegex =
-  /###MOSTRAR_PROPIEDADES###\s*(\[[\s\S]*?\])\s*###FIN_MOSTRAR###/i;
+  /###MOSTRAR_PROPIEDADES###\s*(\[[\s\S]*?\])\s*###FIN_MOSTRAR(?:_PROPIEDADES)?###/i;
 const burbujasRegex =
   /###BURBUJAS###\s*(\[[\s\S]*?\])\s*###FIN_BURBUJAS###/i;
+const burbujasBlockRegex =
+  /###BURBUJAS###\s*([\s\S]*?)\s*###FIN_BURBUJAS###/i;
 const visitaRegex =
   /###SOLICITUD_VISITA###\s*({[\s\S]*?})\s*###FIN_VISITA###/i;
+
+function parseBurbujasMarkdown(inner) {
+  return String(inner || '')
+    .split(/\r?\n/)
+    .map((l) =>
+      l
+        .replace(/^\s*[-*•]\s*/, '')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/^(ubicaci[oó]n|detalle|precio|cta)\s*:\s*/i, '')
+        .trim(),
+    )
+    .filter((l) => l && !/^#{2,}/.test(l) && l.length > 2)
+    .slice(0, 4);
+}
 
 let working = String(respuesta || '');
 
@@ -151,10 +167,11 @@ if (
 }
 
 let mensajesExtra = [];
-const burbujasMatch = working.match(burbujasRegex);
-if (burbujasMatch) {
+const burbujasJsonMatch = working.match(burbujasRegex);
+const burbujasAnyMatch = working.match(burbujasBlockRegex);
+if (burbujasJsonMatch) {
   try {
-    const arr = JSON.parse(burbujasMatch[1].trim());
+    const arr = JSON.parse(burbujasJsonMatch[1].trim());
     if (Array.isArray(arr)) {
       mensajesExtra = arr
         .map((x) => humanizarVoz(String(x || '').trim()))
@@ -165,6 +182,12 @@ if (burbujasMatch) {
     mensajesExtra = [];
   }
   working = working.replace(burbujasRegex, '').trim();
+} else if (burbujasAnyMatch) {
+  mensajesExtra = parseBurbujasMarkdown(burbujasAnyMatch[1])
+    .map((x) => humanizarVoz(x))
+    .filter(Boolean)
+    .slice(0, 4);
+  working = working.replace(burbujasBlockRegex, '').trim();
 }
 
 function armarIntroPropiedades(presu, variantIdx, curioso) {
@@ -537,9 +560,21 @@ if (temperatura === 'caliente') {
       respuesta = armarIntroPropiedades(presupuestoDetectado, idxVariante, false);
     }
   }
-  if (propiedadesMostrar.length) {
+  // Solo al listar varias. Nunca en detalle de una ("contame de esa").
+  const pideDetWa =
+    typeof pideDetallePropiedad === 'function'
+      ? pideDetallePropiedad(msgUsuarioWa)
+      : false;
+  if (propiedadesMostrar.length >= 2 && !pideDetWa) {
     mensajeCierre = pickCierreProps(idxVariante + 1);
   }
+}
+if (
+  (typeof pideDetallePropiedad === 'function' &&
+    pideDetallePropiedad(msgUsuarioWa)) ||
+  (propiedadesMostrar.length === 1 && mensajesExtra.length)
+) {
+  mensajeCierre = '';
 }
 
 const lineCliente = 'Cliente: ' + String(prep.mensaje || '').trim();

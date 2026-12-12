@@ -106,7 +106,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <header><div class="brand"><i>⌂</i> Nodo Propiedades</div></header>
 <main class="card">
 <h1>Elegí cuándo querés verla</h1>
-<p class="lead">${nombre ? 'Hola ' + esc(nombre.split(' ')[0]) + '! ' : ''}Tocá el horario que te quede mejor. Te confirmamos por el chat.</p>
+<p class="lead">${nombre ? 'Hola ' + esc(nombre.split(' ')[0]) + '! ' : ''}Tocá el horario que te quede mejor. Te confirmamos por mail y por el chat.</p>
 <form method="POST" action="${action}">
 <input type="hidden" name="chat_id" value="${esc(chatId)}"/>
 <input type="hidden" name="canal" value="${esc(canal)}"/>
@@ -114,7 +114,9 @@ ${bloques}
 <label class="f" for="nombre">Tu nombre</label>
 <input class="t" id="nombre" name="nombre" required autocomplete="name" value="${esc(nombre)}"/>
 <label class="f" for="tel">Teléfono o WhatsApp</label>
-<input class="t" id="tel" name="telefono" required inputmode="tel" autocomplete="tel" placeholder="261 555 1234"/>
+<input class="t" id="tel" name="telefono" required inputmode="tel" autocomplete="tel" placeholder="261 555 1234" value="${esc(canal === 'whatsapp' && chatId ? chatId : '')}"/>
+<label class="f" for="email">Tu email</label>
+<input class="t" id="email" name="email" type="email" required autocomplete="email" placeholder="tunombre@mail.com"/>
 <label class="f" for="prop">Qué propiedad querés ver</label>
 <input class="t" id="prop" name="zona_propiedad" value="${esc(zona)}" placeholder="Ej. la casa de Chacras"/>
 <label class="f" for="com">Algo más que tengamos que saber (opcional)</label>

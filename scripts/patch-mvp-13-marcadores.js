@@ -44,7 +44,7 @@ const RESCATE =
   '    }\n' +
   "    if (!respuestaBot) respuestaBot = 'Mirá, te paso estas';\n" +
   '  }\n' +
-  "  if (!respuestaBot) respuestaBot = 'Contame un poco más y te paso opciones';\n" +
+  "  if (!respuestaBot) respuestaBot = 'Decime qué te interesa y te cuento más';\n" +
   '}\n';
 
 const MISMAS_OLD =

@@ -24,11 +24,16 @@ function mfNorm(s) {
 function mfTipoPedido(textos) {
   const lista = (Array.isArray(textos) ? textos : [textos]).map((t) => String(t || ''));
   for (let i = lista.length - 1; i >= 0; i--) {
+    // "la que tiene cochera" / "con cochera" = amenity, no tipo de inmueble.
+    const texto = lista[i].replace(
+      /\b((la|el) que tiene|con|tiene|tienen|sin|incluye|inclu[ií]da?)\s+(cochera|garage)s?\b/gi,
+      ' ',
+    );
     const hits = [];
     for (const t of MF_TIPOS) {
       t.pide.lastIndex = 0;
       let m;
-      while ((m = t.pide.exec(lista[i]))) hits.push({ key: t.key, pos: m.index });
+      while ((m = t.pide.exec(texto))) hits.push({ key: t.key, pos: m.index });
     }
     const sinCochera = hits.filter((h) => h.key !== 'cochera');
     const usar = sinCochera.length ? sinCochera : hits;

@@ -15,8 +15,10 @@ const path = require('path');
 const { ROOT, loadEnv, apiKey, request } = require('./lib/n8n-http-helper');
 
 const DEPLOY = process.argv.includes('--deploy');
-const WORKFLOWS = ['8JoSfkcn3pE1f0av', 'Bot Prueba Panel'];
-const SNIPPETS = ['matias-pulir.js', 'matias-fichas.js'];
+const WORKFLOWS = ['8JoSfkcn3pE1f0av', 'jXXuEXEwtAKvwHHx', 'Bot Prueba Panel'];
+const SNIPPETS = ['matias-pulir.js', 'matias-fichas.js', 'humanize-voz.js'];
+/** De humanize-voz solo estas: otras (aflojarTildesConversacional) las reescribió un patch en n8n. */
+const SOLO = { 'humanize-voz.js': ['armarDetallePropiedadRico', 'resolverIdUltimaPropiedad', 'resolverIdPorAtributo', 'pideDetallePropiedad'] };
 
 /** Declaraciones de primer nivel: `function x(` hasta "\n}\n"; `const X =` hasta el primer ";\n". */
 function bloques(src) {
@@ -78,7 +80,9 @@ if (require.main === module) {
     const key = apiKey();
     const libs = new Map();
     for (const f of SNIPPETS) {
-      for (const [k, v] of bloques(fs.readFileSync(path.join(ROOT, 'scripts', 'snippets', f), 'utf8'))) libs.set(k, v);
+      for (const [k, v] of bloques(fs.readFileSync(path.join(ROOT, 'scripts', 'snippets', f), 'utf8'))) {
+        if (!SOLO[f] || SOLO[f].includes(k)) libs.set(k, v);
+      }
     }
     for (const target of WORKFLOWS) {
       const wf = await load(key, target);

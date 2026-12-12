@@ -17,6 +17,21 @@ test('visita pedida y confirmada', () => {
   assert.match(p.html, /Confirmar en la Agenda/);
   const c = armarMail({ tipo: 'visita_confirmada', nombre: 'Lucía Gómez', canal: 'whatsapp', fecha: '2026-12-12', hora: '10:00' });
   assert.match(c.texto, /A Lucía le llegó el aviso/);
+  const cli = armarMail({
+    tipo: 'visita_cliente',
+    nombre: 'Fredes',
+    fecha: '2026-12-16',
+    hora: '16:00',
+    propiedad: 'Depto Godoy Cruz',
+    para: 'fredes@mail.com',
+  });
+  assert.match(cli.asunto, /Pedimos tu visita/);
+  assert.match(cli.texto, /recibimos tu pedido/);
+  assert.doesNotMatch(cli.html, /localhost/);
+  const conf = armarMail({ tipo: 'visita_confirmada_cliente', nombre: 'Fredes Pérez', fecha: '2026-12-16', hora: '16:00', propiedad: 'Depto Godoy Cruz' });
+  assert.match(conf.asunto, /Tu visita está confirmada — miércoles 16\/12 a las 16:00/);
+  assert.match(conf.texto, /Fredes, tu visita está confirmada/);
+  assert.doesNotMatch(conf.html, /localhost|<a /);
 });
 
 test('escapa HTML y descarta tipos desconocidos', () => {

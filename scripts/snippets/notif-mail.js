@@ -66,6 +66,26 @@ function armarMail(e) {
     intro = `A ${nombre.split(' ')[0]} le llegó el aviso. Matías le recuerda la visita el día anterior.`;
     filas.push(['Cuándo', cuando]);
     if (x.propiedad) filas.push(['Propiedad', x.propiedad]);
+  } else if (x.tipo === 'visita_cliente') {
+    // Mail al cliente: recibimos su pedido (aún a confirmar por el vendedor).
+    const cuando = nmCuando(x.fecha, x.hora);
+    const pila = nombre.split(' ')[0] || 'hola';
+    asunto = `Pedimos tu visita — ${cuando}`;
+    titulo = `${pila}, recibimos tu pedido de visita`;
+    intro =
+      'Somos Nodo Propiedades. El horario quedó reservado y en un rato te confirmamos por el chat. Si necesitás cambiarlo, respondé ese mensaje.';
+    filas.push(['Cuándo', cuando]);
+    if (x.propiedad) filas.push(['Propiedad', x.propiedad]);
+    boton = '';
+  } else if (x.tipo === 'visita_confirmada_cliente') {
+    const cuando = nmCuando(x.fecha, x.hora);
+    const pila = nombre.split(' ')[0] || 'hola';
+    asunto = `Tu visita está confirmada — ${cuando}`;
+    titulo = `${pila}, tu visita está confirmada`;
+    intro = 'Te esperamos. Si te surge algo o necesitás cambiar el horario, avisanos por el chat.';
+    filas.push(['Cuándo', cuando]);
+    if (x.propiedad) filas.push(['Propiedad', x.propiedad]);
+    boton = '';
   } else if (x.tipo === 'cuenta_pedida') {
     const quien = String(x.cuenta_nombre || '').trim();
     asunto = `Pedido de cuenta: ${x.cuenta_email}`;
@@ -92,16 +112,18 @@ function armarMail(e) {
     return null;
   }
 
-  const texto = [titulo, '', intro, '', ...filas.map(([k, v]) => `${k}: ${v}`), '', `${boton}: ${link}`, boton2 ? `${boton2}: ${link2}` : '', '', 'Nodo Propiedades']
+  const texto = [titulo, '', intro, '', ...filas.map(([k, v]) => `${k}: ${v}`), '', boton ? `${boton}: ${link}` : '', boton2 ? `${boton2}: ${link2}` : '', '', 'Nodo Propiedades']
     .join('\n')
     .replace(/\n{3,}/g, '\n\n');
 
   const pie =
     x.tipo === 'cuenta_aprobada'
       ? 'El panel se abre en la compu donde corre el sistema.'
-      : x.tipo === 'cuenta_pedida'
-        ? 'Te llega porque sos el dueño del panel. Si no conocés a esta persona, tocá Rechazar.'
-        : 'Te llega porque sos el vendedor de esta cuenta. El link abre el panel en la compu donde corre el sistema.';
+      : x.tipo === 'visita_cliente' || x.tipo === 'visita_confirmada_cliente'
+        ? 'Te llega porque pediste una visita con Nodo Propiedades. Si no fuiste vos, ignorá este mail.'
+        : x.tipo === 'cuenta_pedida'
+          ? 'Te llega porque sos el dueño del panel. Si no conocés a esta persona, tocá Rechazar.'
+          : 'Te llega porque sos el vendedor de esta cuenta. El link abre el panel en la compu donde corre el sistema.';
 
   const filasHtml = filas
     .map(
@@ -119,7 +141,9 @@ function armarMail(e) {
     `<tr><td style="padding:28px 24px 8px"><h1 style="margin:0 0 10px;font-family:Georgia,serif;font-size:23px;line-height:1.25;color:#0b2b24">${nmEsc(titulo)}</h1>` +
     `<p style="margin:0 0 18px;color:#3d4540;font-size:15px;line-height:1.5">${nmEsc(intro)}</p>` +
     (filasHtml ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px">${filasHtml}</table>` : '') +
-    `<a href="${nmEsc(link)}" style="display:inline-block;background:#123f35;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:999px">${nmEsc(boton)}</a>` +
+    (boton
+      ? `<a href="${nmEsc(link)}" style="display:inline-block;background:#123f35;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:999px">${nmEsc(boton)}</a>`
+      : '') +
     (boton2
       ? `<a href="${nmEsc(link2)}" style="display:inline-block;margin-left:10px;color:#123f35;text-decoration:none;font-weight:600;font-size:15px;padding:11px 20px;border-radius:999px;border:1px solid #cfcab9">${nmEsc(boton2)}</a>`
       : '') +

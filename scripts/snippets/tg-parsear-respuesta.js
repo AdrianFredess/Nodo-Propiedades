@@ -319,7 +319,13 @@ function splitParrafos(texto) {
   return String(texto || '')
     .split(/\n{2,}|(?:\r?\n)+/)
     .map((p) => p.trim())
-    .filter((p) => p.length > 8 && p.length < 280);
+    .filter(
+      (p) =>
+        p.length > 8 &&
+        p.length < 280 &&
+        !/^#{2,}/.test(p) &&
+        !/^[-*•]\s*\*\*/.test(p),
+    );
 }
 
 const estadoRegex = /###ESTADO_ACTUAL:(frio|tibio|caliente)###/i;
@@ -330,11 +336,27 @@ const leadRegex =
 const propRegex =
   /###PROPIEDAD_SEGUIMIENTO###[\s\S]*?({[\s\S]*?})[\s\S]*?###FIN_PROP###/;
 const mostrarRegex =
-  /###MOSTRAR_PROPIEDADES###\s*(\[[\s\S]*?\])\s*###FIN_MOSTRAR###/i;
+  /###MOSTRAR_PROPIEDADES###\s*(\[[\s\S]*?\])\s*###FIN_MOSTRAR(?:_PROPIEDADES)?###/i;
 const burbujasRegex =
   /###BURBUJAS###\s*(\[[\s\S]*?\])\s*###FIN_BURBUJAS###/i;
+const burbujasBlockRegex =
+  /###BURBUJAS###\s*([\s\S]*?)\s*###FIN_BURBUJAS###/i;
 const visitaRegex =
   /###SOLICITUD_VISITA###\s*({[\s\S]*?})\s*###FIN_VISITA###/i;
+
+function parseBurbujasMarkdown(inner) {
+  return String(inner || '')
+    .split(/\r?\n/)
+    .map((l) =>
+      l
+        .replace(/^\s*[-*•]\s*/, '')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/^(ubicaci[oó]n|detalle|precio|cta)\s*:\s*/i, '')
+        .trim(),
+    )
+    .filter((l) => l && !/^#{2,}/.test(l) && l.length > 2)
+    .slice(0, 4);
+}
 
 let working = respuestaCompleta || '';
 
@@ -421,10 +443,11 @@ if (
 }
 
 let mensajesExtra = [];
-const burbujasMatch = working.match(burbujasRegex);
-if (burbujasMatch) {
+const burbujasJsonMatch = working.match(burbujasRegex);
+const burbujasAnyMatch = working.match(burbujasBlockRegex);
+if (burbujasJsonMatch) {
   try {
-    const arr = JSON.parse(burbujasMatch[1].trim());
+    const arr = JSON.parse(burbujasJsonMatch[1].trim());
     if (Array.isArray(arr)) {
       mensajesExtra = arr
         .map((x) => humanizarVoz(quitarMuletillaChe(String(x || '').trim())))
@@ -435,6 +458,13 @@ if (burbujasMatch) {
     mensajesExtra = [];
   }
   working = working.replace(burbujasRegex, '').trim();
+} else if (burbujasAnyMatch) {
+  // El modelo a veces manda lista markdown en vez de JSON.
+  mensajesExtra = parseBurbujasMarkdown(burbujasAnyMatch[1])
+    .map((x) => humanizarVoz(quitarMuletillaChe(x)))
+    .filter(Boolean)
+    .slice(0, 4);
+  working = working.replace(burbujasBlockRegex, '').trim();
 }
 
 function armarIntroPropiedades(presu, variantIdx, curioso) {
@@ -563,6 +593,18 @@ if (skipReply) {
 } else if (mensajesExtra.length === 1 && !respuestaBot) {
   respuestaBot = mensajesExtra[0];
   mensajesExtra = [];
+} else if (
+  mensajesExtra.length &&
+  respuestaBot &&
+  /^(te gustar[ií]a|quer[eé]s|coordinamos|armamos)?\s*(coordinar|agendar)?\s*(una )?visita\??$/i.test(
+    String(respuestaBot).trim(),
+  )
+) {
+  // Tras ###BURBUJAS### el modelo deja solo el CTA: priorizar el detalle.
+  const cta = String(respuestaBot).trim();
+  respuestaBot = mensajesExtra[0];
+  mensajesExtra = mensajesExtra.slice(1);
+  if (cta && mensajesExtra.length < 3) mensajesExtra.push(cta);
 }
 
 if (
@@ -847,7 +889,7 @@ const pideDetalle =
   typeof pideDetallePropiedad === 'function'
     ? pideDetallePropiedad(textoUsuario)
     : false;
-const idDetalle =
+let idDetalle =
   typeof resolverIdUltimaPropiedad === 'function'
     ? resolverIdUltimaPropiedad(
         historialArrEarly,
@@ -855,6 +897,30 @@ const idDetalle =
         sugerenciasIds,
       )
     : '';
+if (!idDetalle && visitaData && visitaData.propiedad_id) {
+  idDetalle = String(visitaData.propiedad_id || '')
+    .trim()
+    .toUpperCase();
+}
+const idDetallePrevio = idDetalle;
+if (
+  typeof resolverIdPorAtributo === 'function' &&
+  (pideDetalle || esDetalleUna || esPreguntaEspecifica)
+) {
+  const prevFichas =
+    typeof fichasUltimoTurno === 'function'
+      ? fichasUltimoTurno(historialArrEarly, textoUsuario)
+      : [];
+  // Solo fichas ya mostradas (nunca sugerencias nuevas: "cochera" puede traer otro inmueble).
+  const ultimaTanda = (historialArrEarly || [])
+    .filter((e) => e && Array.isArray(e.fichas) && e.fichas.length >= 2)
+    .slice(-1)
+    .map((e) => e.fichas.map((x) => String(x).toUpperCase()));
+  if (prevFichas.length || ultimaTanda.length) {
+    idDetalle =
+      resolverIdPorAtributo(textoUsuario, PROP_MEDIA, prevFichas.concat(...ultimaTanda)) || idDetallePrevio;
+  }
+}
 if (
   !skipReply &&
   !esOffTopic &&
@@ -865,15 +931,26 @@ if (
 ) {
   const det = armarDetallePropiedadRico(idDetalle, PROP_MEDIA, null);
   if (det && det.burbujas && det.burbujas.length) {
+    // Preferir detalle armado del stock; si el modelo ya mandó burbujas útiles, se pisan acá a propósito.
     respuestaBot = det.burbujas[0];
     mensajesExtra = det.burbujas.slice(1);
     propiedadesMostrar = [idDetalle];
     mensajeCierre = '';
+    solicitudVisita = false;
     propiedadSeguimiento = JSON.stringify({
       id: idDetalle,
       referencia: det.caption || idDetalle,
     });
   }
+} else if (
+  !skipReply &&
+  !esOffTopic &&
+  !esSaludoTurno &&
+  mensajesExtra.length &&
+  !String(respuestaBot || '').trim()
+) {
+  respuestaBot = mensajesExtra[0];
+  mensajesExtra = mensajesExtra.slice(1);
 }
 
 // Quien recibe en la visita (info concreta, sin handoff todavia)
@@ -1209,10 +1286,24 @@ if (!skipReply && !esOffTopic) {
       propiedadesMostrar = sugerenciasIds.slice(0, 2);
       respuestaBot = armarIntroPropiedades(presupuestoDetectado, idxVariante, false);
     }
-    if (propiedadesMostrar.length) {
+    // Solo al listar varias opciones. Nunca después de "contame de esa / la que tiene…".
+    if (
+      propiedadesMostrar.length >= 2 &&
+      !pideDetalle &&
+      !esDetalleUna
+    ) {
       mensajeCierre = pickCierreProps(idxVariante + 1);
     }
   }
+}
+
+// Detalle de una: jamás el coletazo "Si querés te cuento más de alguna".
+if (
+  pideDetalle ||
+  esDetalleUna ||
+  (propiedadesMostrar.length === 1 && mensajesExtra.length)
+) {
+  mensajeCierre = '';
 }
 
 const tsHist = new Date().toISOString();
@@ -1251,12 +1342,15 @@ if (!skipReply && respuestaBot) {
   });
   let textoAsistente = respuestaBot;
   if (mensajeCierre) textoAsistente = textoAsistente + '\n\n' + mensajeCierre;
-  historialJson.push(
-    enriquecerEntradaHistorial(
-      { role: 'assistant', content: textoAsistente, ts: tsHist },
-      metaTurno,
-    ),
-  );
+  const entradaAsistente = {
+    role: 'assistant',
+    content: textoAsistente,
+    ts: tsHist,
+  };
+  if (propiedadesMostrar.length) {
+    entradaAsistente.fichas = propiedadesMostrar.slice(0, 3).map((x) => String(x).toUpperCase());
+  }
+  historialJson.push(enriquecerEntradaHistorial(entradaAsistente, metaTurno));
 }
 const histStoreMax =
   typeof IC_HISTORIAL_STORE_MAX === 'number' ? IC_HISTORIAL_STORE_MAX : 48;
@@ -1324,7 +1418,12 @@ if (
       .replace(PROMESA_ENTREGA_RE, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
-    if (!respuestaBot) {
+    // Evitar restos truncados tipo "Contame un poco más y" (fallback viejo + strip de "te paso opciones").
+    if (
+      !respuestaBot ||
+      /\bun poco m[aá]s y\s*$/i.test(respuestaBot) ||
+      (respuestaBot.length < 28 && /\by\s*$/i.test(respuestaBot))
+    ) {
       respuestaBot =
         typeof preguntaAlgoPensado === 'function'
           ? preguntaAlgoPensado(turno)

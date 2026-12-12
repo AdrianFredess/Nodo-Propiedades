@@ -23,6 +23,11 @@ test('tipo pedido', () => {
   assert.strictEqual(F.mfTipoPedido(['busco casa', 'hasta 90 mil']), 'casa');
   assert.strictEqual(F.mfTipoPedido(['necesito una cochera en el centro']), 'cochera');
   assert.strictEqual(F.mfTipoPedido(['hola']), '');
+  assert.strictEqual(F.mfTipoPedido(['contame mas sobre la que tiene cochera']), '');
+  assert.strictEqual(
+    F.mfTipoPedido(['Hola, busco un depto para comprar en Godoy Cruz', 'contame mas sobre la que tiene cochera']),
+    'depto',
+  );
 });
 
 test('depto para comprar en Godoy Cruz: nada de cocheras, locales ni reservados', () => {

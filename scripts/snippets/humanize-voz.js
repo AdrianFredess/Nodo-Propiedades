@@ -454,8 +454,12 @@ function pideDetallePropiedad(texto) {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
-  return /\b(contame|conta(me)?|mas info|mas detalle|de la ultima|de esa|de esta|de la que|quien me espera|quien esta|como es|que tiene|caracteristicas|fotos de)\b/.test(
-    t,
+  return (
+    /\b(contame|conta(me)?|mas info|mas detalle|de la ultima|de esa|de esta|de la que|quien me espera|quien esta|como es|que tiene|caracteristicas|fotos de)\b/.test(
+      t,
+    ) ||
+    /\bla (del|de la|con|que es|mas)\s+(balcon|cochera|garage|garaje|patio|pileta|amenities|credito|luminos)/.test(t) ||
+    /\b(la|el) (primera?|primero|segunda?|segundo|tercera?|tercero|ultima?|ultimo)\b/.test(t)
   );
 }
 
@@ -466,12 +470,66 @@ function resolverIdUltimaPropiedad(historialArr, propiedadSegPrev, sugerenciasId
   } catch (e) {}
   const arr = Array.isArray(historialArr) ? historialArr : [];
   for (let i = arr.length - 1; i >= 0; i--) {
+    const f = arr[i] && arr[i].fichas;
+    if (Array.isArray(f) && f.length) {
+      return String(f[f.length - 1] || '')
+        .trim()
+        .toUpperCase();
+    }
     const c = String((arr[i] && arr[i].content) || '');
     const m = c.match(/\b(MZA-\d{3})\b/i);
     if (m) return m[1].toUpperCase();
   }
-  if (Array.isArray(sugerenciasIds) && sugerenciasIds.length) {
-    return String(sugerenciasIds[sugerenciasIds.length - 1]).trim().toUpperCase();
+  // No usar sugerenciasIds: son candidatos de búsqueda nueva (ej. "cochera" → otro inmueble),
+  // no la última ficha mostrada.
+  void sugerenciasIds;
+  return '';
+}
+
+/**
+ * "la que tiene cochera" / "la del balcón" → id dentro de candidatas (fichas previas o stock).
+ */
+function resolverIdPorAtributo(texto, mediaMap, candidatasIds) {
+  const t = String(texto || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const attrs = [
+    'cochera',
+    'garage',
+    'garaje',
+    'balcon',
+    'patio',
+    'pileta',
+    'amenities',
+    'amenitie',
+    'credito',
+    'apto credito',
+    'luminos',
+  ];
+  const hit = attrs.find((a) => t.includes(a));
+  if (!hit) return '';
+  // Solo entre fichas ya mostradas / sugeridas. Nunca barrer todo el catálogo
+  // (si no, "cochera" puede caer en otra zona).
+  if (!Array.isArray(candidatasIds) || !candidatasIds.length) return '';
+  const ids = candidatasIds
+    .map((x) => String(x || '').trim().toUpperCase())
+    .filter(Boolean);
+  for (const id of ids) {
+    const m = (mediaMap && mediaMap[id]) || {};
+    const blob = [
+      m.descripcion,
+      m.titulo,
+      m.caption,
+      m.amenities,
+      m.precio,
+      m.zona,
+    ]
+      .join(' ')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    if (blob.includes(hit)) return id;
   }
   return '';
 }
@@ -513,22 +571,24 @@ function armarDetallePropiedadRico(id, mediaMap, stockRows) {
     (media && media.descripcion) ||
     (row && (row.descripcion || row.Descripcion)) ||
     '';
-  const link = (media && media.linkFicha) || '';
   const op = (media && media.operacion) || 'Venta';
   const amb = (media && media.ambientes) || '';
 
-  const linea1 = [zona, titulo !== pid ? titulo : tipo].filter(Boolean).join(' - ') || pid;
-  const linea2 = [
-    tipo,
-    amb ? amb + ' amb' : '',
-    desc || 'Detalle en ficha',
-  ]
-    .filter(Boolean)
-    .join('. ');
+  const nombre = titulo !== pid ? titulo : tipo || 'propiedad';
+  const enZona = zona && !nombre.toLowerCase().includes(String(zona).toLowerCase()) ? ' en ' + zona : '';
+  const linea1 = 'Dale, te cuento de esa: ' + nombre + enZona + '.';
+  const descTxt = String(desc || '').trim().replace(/\.+$/, '');
+  const linea2 = descTxt
+    ? 'Tiene ' + (amb && !/amb/i.test(descTxt) ? amb + ' ambientes, ' : '') + descTxt.charAt(0).toLowerCase() + descTxt.slice(1) + '.'
+    : amb
+      ? 'Tiene ' + amb + ' ambientes.'
+      : 'Los detalles completos están en la ficha.';
+  const num = String(precio).replace(/\D/g, '');
+  const moneda = /ars|\$(?!\s*usd)|pesos/i.test(String(precio)) && !/usd|u\$s/i.test(String(precio)) ? '$' : 'USD';
+  const precioTxt = num ? moneda + ' ' + num.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : String(precio || '').trim();
   const linea3 =
-    (precio ? precio + ' · ' + op : op) +
-    (link ? ' · ' + link : '') +
-    '. Te armo visita o queres mas fotos?';
+    (precioTxt ? 'Está ' + precioTxt + ', en ' + String(op).toLowerCase() + '. ' : '') +
+    '¿Te armo una visita o querés más fotos?';
 
   return {
     propiedad_id: pid,

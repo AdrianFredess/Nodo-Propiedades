@@ -97,7 +97,9 @@ function extractPropiedadId(text, segId) {
   if (m) return m[1].toUpperCase();
   if (
     segId &&
-    /\b(esa|esta|la misma|la propiedad|la opción|la opcion)\b/i.test(text)
+    /\b(esa|esta|la misma|la propiedad|la opci[oó]n|la que|de esa|de esta|de la que)\b/i.test(
+      text,
+    )
   ) {
     return segId;
   }
@@ -111,11 +113,14 @@ function esPreguntaEspecifica(text) {
 }
 
 function esDetalleUnaPropiedad(text, propId) {
-  if (!propId) return false;
+  const pide =
+    /\b(m[aá]s info|m[aá]s detalle|contame|cu[aá]nto sale|precio de|fotos de|caracter[ií]stica|detalle de|ubicaci[oó]n de|d[oó]nde queda|sobre la que|de la que)\b/i.test(
+      String(text || ''),
+    );
   if (/\b(MZA-\d{3})\b/i.test(text)) return true;
-  return /\b(m[aá]s info|m[aá]s detalle|contame|cu[aá]nto sale|precio de|fotos de|caracter[ií]stica|detalle de|ubicaci[oó]n de|d[oó]nde queda)\b/i.test(
-    text,
-  );
+  if (propId && pide) return true;
+  // "contame de la que tiene cochera" aunque aún no resolvimos el id
+  return pide && /\b(esa|esta|la misma|la que|de esa|de esta)\b/i.test(String(text || ''));
 }
 
 const ON_TOPIC_RE =
@@ -341,7 +346,21 @@ if (!sd.historialByChat) sd.historialByChat = {};
 if (!sd.offTopicCount) sd.offTopicCount = {};
 const cachedHist = sd.historialByChat[chatId];
 if (Array.isArray(cachedHist) && cachedHist.length > historialJson.length) {
-  historialJson = cachedHist;
+  const lastTs =
+    Date.parse(String((cachedHist[cachedHist.length - 1] || {}).ts || '')) || 0;
+  const ageMs = lastTs ? Date.now() - lastTs : 0;
+  const esSaludoNuevo = /^(hola|buenas|buen d[ií]a|hey)\b/i.test(
+    String(textoUsuario || '').trim(),
+  );
+  // Sin fila en Sheets (panel): cache fresco. Saludo tras 3+ min no hereda charla vieja.
+  if (
+    rowExists ||
+    !lastTs ||
+    ageMs < 3 * 60 * 1000 ||
+    (ageMs < 30 * 60 * 1000 && !esSaludoNuevo)
+  ) {
+    historialJson = cachedHist;
+  }
 }
 
 const textoHistorial = historialJson

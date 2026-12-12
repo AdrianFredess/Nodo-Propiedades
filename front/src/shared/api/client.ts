@@ -62,10 +62,7 @@ export const config = {
     'VITE_BANDEJA_ACCION_URL',
     'http://localhost:5678/webhook/panel-bandeja-accion',
   ),
-  probarBotUrl: envUrl(
-    'VITE_PROBAR_BOT_URL',
-    'http://localhost:5678/webhook/bot-prueba-panel',
-  ),
+  probarBotUrl: envUrl('VITE_PROBAR_BOT_URL', '/webhook/bot-prueba-panel'),
   /** Header X-Panel-Token. Tiene que coincidir con PANEL_API_TOKEN de n8n. */
   panelApiToken: envUrl('VITE_PANEL_API_TOKEN', ''),
   /** ws://localhost:3099/ws — vacío desactiva realtime */

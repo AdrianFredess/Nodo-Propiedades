@@ -22,7 +22,7 @@ const html = ok
   ? base +
     '<div class="ok">✓</div><h1>¡Listo!</h1><p>Pediste la visita para el <strong>' +
     cuando +
-    '</strong>.</p><p>En un rato te confirmamos por el chat.</p></div></body></html>'
+    '</strong>.</p><p>Te mandamos la confirmación por mail y por el chat. En un rato Adrián te confirma el horario.</p></div></body></html>'
   : base +
     '<h1>Ese horario se acaba de ocupar</h1><p>Volvé atrás y elegí otro. Si no te sirve ninguno, escribinos por el chat.</p><a href="javascript:history.back()">Elegir otro horario</a></div></body></html>';
 return [{ json: { ...j, html } }];
