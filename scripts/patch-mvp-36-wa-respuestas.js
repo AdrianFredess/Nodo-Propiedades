@@ -51,7 +51,7 @@ try {
       '\\n- FICHAS QUE LE MANDASTE EN TU ÚLTIMO MENSAJE (en este orden; "la primera / segunda / tercera / última" sigue esta numeración; los códigos son internos, no se los digas al cliente):\\n' +
       _prev.slice(0, 6).map((id, i) => '  ' + (i + 1) + ') ' + id + ' → ' + _datos(id)).join('\\n') +
       (_n
-        ? '\\n- EL CLIENTE PREGUNTA POR LA NÚMERO ' + _n + ' (' + _prev[_n - 1] + '). Respondé sobre esa con los datos de arriba. Esto manda sobre "DETALLE DE UNA PROPIEDAD": si pregunta algo puntual (cochera, metros, expensas, precio, dormitorios), contestá eso primero en una frase natural ("Sí, esa tiene cochera"), sumá como mucho un dato útil y cerrá con una pregunta corta. Sin listas tipo "Ubicación: / Detalle: / Precio:". Si lo que pregunta no figura en los datos, decí que lo confirmás con el dueño.'
+        ? '\\n- EL CLIENTE PREGUNTA POR LA NÚMERO ' + _n + ' (' + _prev[_n - 1] + '). Respondé sobre esa con los datos de arriba. Esto manda sobre "DETALLE DE UNA PROPIEDAD": si pregunta algo puntual (cochera, metros, expensas, precio, dormitorios), contestá eso primero en una frase natural ("Sí, esa tiene cochera"), sumá como mucho un dato útil y cerrá con una pregunta corta. Sin listas tipo "Ubicación: / Detalle: / Precio:". Usá solo lo que dicen los datos: no agregues detalles que no están (por ejemplo "cubierta") ni mezcles datos (los m² son del departamento, no del balcón). Si lo que pregunta no figura en los datos, decí que lo confirmás con el dueño.'
         : '');
   }
 } catch (eFp) {
