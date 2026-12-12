@@ -11,7 +11,7 @@
  *  4. Frases de plantilla raras → castellano natural.
  *  5. Regla de zonas fuera de Mendoza en el prompt.
  *
- * Aplica en: Bot Telegram Inmobiliaria y Bot Prueba Panel (nodos que tienen la librería).
+ * Aplica en: Bot Telegram Inmobiliaria, Bot Prueba Panel y WA-01 (nodos que tienen la librería).
  * Uso: node scripts/patch-mvp-10-pulido.js [--deploy]   (idempotente)
  */
 const fs = require('fs');
@@ -210,7 +210,7 @@ async function save(key, wf) {
 (async () => {
   loadEnv();
   const key = apiKey();
-  for (const target of ['8JoSfkcn3pE1f0av', 'Bot Prueba Panel']) {
+  for (const target of ['8JoSfkcn3pE1f0av', 'Bot Prueba Panel', 'jXXuEXEwtAKvwHHx']) {
     const wf = await load(key, target);
     const all = [];
     for (const node of wf.nodes) {

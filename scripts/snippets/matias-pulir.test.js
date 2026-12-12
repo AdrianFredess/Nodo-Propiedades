@@ -183,7 +183,8 @@ test('voseo y Chacras de Coria', () => {
 });
 
 test('respeta los párrafos', () => {
-  assert.strictEqual(P.pulirSalidaMatias('Elegí el horario acá: https://x.dev/a\n\nAdrián te confirma por acá.', {}), 'Elegí el horario acá: https://x.dev/a\n\nAdrián te confirma por acá.');
+  // mvp-36: el link pasa a su propia línea; el párrafo (otra burbuja) se mantiene.
+  assert.strictEqual(P.pulirSalidaMatias('Elegí el horario acá: https://x.dev/a\n\nAdrián te confirma por acá.', {}), 'Elegí el horario acá:\nhttps://x.dev/a\n\nAdrián te confirma por acá.');
 });
 
 test('"Soy Matías, el asesor" a mitad de charla no deja "El asesor." suelto', () => {
@@ -231,4 +232,25 @@ test('frase que perdió el punto', () => {
 test('el que tiene las opciones es Matías', () => {
   assert.strictEqual(P.pulirSalidaMatias('Genial, tienes varias opciones en Godoy Cruz', {}), 'Genial, tengo varias opciones en Godoy Cruz');
   assert.strictEqual(P.pulirSalidaMatias('Tenés algo pensado?', {}), 'Tenés algo pensado?');
+});
+
+test('mvp-36: "gustaría que" no se vuelve "gustaría qué"', () => {
+  assert.strictEqual(P.acentuarChat('Te gustaria que te pase la info completa?'), 'Te gustaría que te pase la info completa?');
+  assert.strictEqual(P.acentuarChat('Necesitaria que me confirmes la zona?'), 'Necesitaría que me confirmes la zona?');
+  assert.strictEqual(P.acentuarChat('En que zona buscas?'), 'En qué zona buscás?');
+  assert.strictEqual(P.acentuarChat('A que hora te queda bien?'), 'A qué hora te queda bien?');
+});
+
+test('mvp-36: sin links a localhost ni códigos internos', () => {
+  assert.strictEqual(P.limpiarParaCliente('Tiene cochera. Ficha: http://localhost:5173/p/MZA-033/02e1'), 'Tiene cochera.');
+  assert.strictEqual(P.limpiarParaCliente('El depto de Godoy Cruz (MZA\u2011021) no tiene cochera'), 'El depto de Godoy Cruz no tiene cochera');
+  assert.strictEqual(P.limpiarParaCliente('Mirá: http://127.0.0.1:5173/p/x y avisame'), 'Mirá y avisame');
+});
+
+test('mvp-36: el link de la agenda va en su propia línea', () => {
+  assert.strictEqual(
+    P.limpiarParaCliente('Elegí el horario (fijate los del sábado): https://x.ngrok-free.dev/webhook/cita-form?chat_id=1 Adrián te confirma por acá'),
+    'Elegí el horario (fijate los del sábado):\nhttps://x.ngrok-free.dev/webhook/cita-form?chat_id=1\nAdrián te confirma por acá',
+  );
+  assert.strictEqual(P.pulirSalidaMatias('Dale. Elegí acá: https://x.dev/a?b=1', { yaSePresento: true }), 'Dale. Elegí acá:\nhttps://x.dev/a?b=1');
 });

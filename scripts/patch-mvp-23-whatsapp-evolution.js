@@ -62,7 +62,9 @@ const permitido = permitidos.some((p) => tel === p || tel.endsWith(p) || p.endsW
 if (!permitido) return [];
 const m = d.message || {};
 const text = String(m.conversation || (m.extendedTextMessage || {}).text || (m.imageMessage || {}).caption || '').trim();
-const nombre = String(d.pushName || 'Cliente').trim() || 'Cliente';
+// mvp-36: "fredes" → "Fredes"; sin emojis.
+const nombreRaw = String(d.pushName || '').replace(/[^\p{L}\p{M}' .-]/gu, ' ').replace(/\s+/g, ' ').trim();
+const nombre = (nombreRaw || 'Cliente').replace(/(^|[\s'-])(\p{Ll})/gu, (m, a, c) => a + c.toUpperCase());
 const ts = Number(d.messageTimestamp || Math.floor(Date.now() / 1000));
 let h = 0;
 for (const c of String(key.id || Date.now())) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -113,10 +115,12 @@ for (const raw of (Array.isArray(ids) ? ids : []).slice(0, 3)) {
   const precio = f.precioUsd ? usd(f.precioUsd) : String(f.precio || '').trim();
   const lineas = ['*' + (f.titulo || f.caption || id) + '*', [f.operacion || 'Venta', precio].filter(Boolean).join(': ')];
   if (f.descripcion) lineas.push(String(f.descripcion).trim());
-  if (f.linkFicha) lineas.push('Ficha: ' + f.linkFicha);
+  if (f.linkFicha && !/\/\/(localhost|127\.0\.0\.1)/.test(f.linkFicha)) lineas.push('Ficha: ' + f.linkFicha);
   out.push({ tipo: 'imagen', numero, url: f.fotos[0], caption: lineas.join('\n'), delay: 1500 });
 }
-const extra = Array.isArray(b.mensajes_extra) ? b.mensajes_extra : [];
+let extra = b.mensajes_extra;
+try { if (typeof extra === 'string') extra = JSON.parse(extra || '[]'); } catch (e) { extra = []; }
+if (!Array.isArray(extra)) extra = [];
 for (const e of extra) if (String(e || '').trim()) out.push({ tipo: 'texto', numero, texto: String(e).trim(), delay: espera(e) });
 const cierre = String(b.mensaje_cierre || '').trim();
 if (cierre) out.push({ tipo: 'texto', numero, texto: cierre, delay: espera(cierre) });

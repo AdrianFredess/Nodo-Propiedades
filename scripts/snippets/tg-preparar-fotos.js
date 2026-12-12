@@ -36,7 +36,7 @@ function cardCaption(m, id) {
   if (zona) cap += '\n📍 ' + zona;
   cap += '\n🏷️ ' + op + '\n💰 Precio: ' + precio;
   if (desc) cap += '\n\n' + desc;
-  if (link) cap += '\n\n🔗 <a href="' + link + '">Ver ficha</a>';
+  if (link && !/\/\/(localhost|127\.0\.0\.1)/.test(link)) cap += '\n\n🔗 <a href="' + link + '">Ver ficha</a>';
   return cap.slice(0, 1000);
 }
 

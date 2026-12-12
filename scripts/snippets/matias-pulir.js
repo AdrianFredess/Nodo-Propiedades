@@ -33,7 +33,7 @@ function acentuarChat(texto) {
     rapido: 'rápido', facil: 'fácil', comodo: 'cómodo', comoda: 'cómoda', minimo: 'mínimo',
     maximo: 'máximo', proximo: 'próximo', proxima: 'próxima', jardin: 'jardín', balcon: 'balcón',
     habitacion: 'habitación', habitaciones: 'habitaciones', podria: 'podría', seria: 'sería',
-    gustaria: 'gustaría', queria: 'quería', tendria: 'tendría', quiza: 'quizá', quizas: 'quizás',
+    gustaria: 'gustaría', necesitaria: 'necesitaría', queria: 'quería', tendria: 'tendría', quiza: 'quizá', quizas: 'quizás',
     perdon: 'perdón', cortó: 'cortó', corto: 'corto', repetis: 'repetís', trabo: 'trabó',
     maipu: 'Maipú', lujan: 'Luján', guaymallen: 'Guaymallén', tupungato: 'Tupungato',
     codigo: 'código', pagina: 'página', unico: 'único', unica: 'única', practico: 'práctico',
@@ -55,7 +55,8 @@ function acentuarChat(texto) {
   // "cual" interrogativo (no "el cual / la cual").
   t = t.replace(new RegExp('(^|[^' + L + '])(?<!(el|la|lo|los|las) )(cual)(?=[^' + L + ']|$)', 'gi'), (m0, pre, _a, hit) => pre + (hit[0] === 'C' ? 'Cuál' : 'cuál'));
   // "qué" / "cómo" / "cuánto" en preguntas claras.
-  t = t.replace(/\b([Ee]n|[Pp]or|[Dd]e|[Aa]) que(?= [^.!?\n]*\?)/g, (m, prep) => prep + ' qué');
+  // Lookbehind en vez de \b: en JS "í" no es letra para \b y "gustaría que" se volvía "gustaría qué".
+  t = t.replace(new RegExp('(?<![' + L + '])([Ee]n|[Pp]or|[Dd]e|[Aa]) que(?= [^.!?\\n]*\\?)', 'g'), (m, prep) => prep + ' qué');
   t = t.replace(/(^|[.!?\n,]\s*)([Qq])ue(?= (zona|tipo|presupuesto|d[ií]a|horario|barrio|te parece|opin|onda|busc|necesit|pens|ten[eé]s|quer[eé]s|prefer|operaci))/g, (m, pre, q) => pre + (q === 'Q' ? 'Qué' : 'qué'));
   t = t.replace(/\b(repet[ií]s|dec[ií]s|contame|decime|sab[eé]s|me dec[ií]s) que(?= (necesit|busc|quer|prefer|ten[eé]s))/gi, '$1 qué');
   t = t.replace(/(^|[.!?\n,]\s*)([Cc])omo(?= (est[aá]s|and[aá]s|te (puedo|ayudo)|quer[eé]s|prefer|lo|la|le|seguimos|va)\b[^.!?\n]*\?)/g, (m, pre, c) => pre + (c === 'C' ? 'Cómo' : 'cómo'));
@@ -168,6 +169,37 @@ function pulirSalidaMatias(texto, opts) {
   t = acentuarChat(t);
   t = t.replace(/\bChacras de Cor[ií]a\b/gi, 'Chacras de Coria');
   t = humanizarChat(t);
+  t = limpiarParaCliente(t);
+  return t;
+}
+
+/**
+ * mvp-36: lo que el cliente nunca tiene que ver ni tocar.
+ * - Links a localhost / 127.0.0.1 (la ficha del panel no es pública): se sacan con su etiqueta.
+ * - Códigos internos entre paréntesis ("(MZA-021)").
+ * - Cada link queda en su propia línea (WhatsApp lo muestra mejor y no se pega al texto).
+ */
+function limpiarParaCliente(texto) {
+  let t = String(texto || '');
+  if (!t.trim()) return t;
+  t = t.replace(/(?:\s*\b(?:ficha|link|ver ficha|enlace))?\s*:?\s*<?https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?[^\s>)]*>?/gi, '');
+  t = t.replace(/MZA[\u2010\u2011\u2012\u2013]/g, 'MZA-');
+  t = t.replace(/\s*\((?:c[oó]d(?:igo)?\.?\s*)?MZA-\d{3}\)/gi, '');
+  // Un link con texto en la misma línea: el link pasa a su propia línea (los párrafos se respetan).
+  t = t
+    .split('\n')
+    .map((linea) => {
+      if (!/https?:\/\//.test(linea)) return linea.replace(/[ \t]+$/, '');
+      return linea
+        .split(/[ \t]*(https?:\/\/\S+)[ \t]*/)
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .join('\n');
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/ +([,.?!])/g, '$1')
+    .trim();
   return t;
 }
 
@@ -270,5 +302,5 @@ function filtrarPorPresupuesto(ids, stockRows, presupuesto) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { humanizarChat, acentuarChat, frasesNaturales, sinPresentacionRepetida, pulirSalidaMatias, fichasUltimoTurno, mismasFichas, aclararZonaFuera, introDelModelo, filtrarPorPresupuesto, presupuestoUsdPulir };
+  module.exports = { limpiarParaCliente, humanizarChat, acentuarChat, frasesNaturales, sinPresentacionRepetida, pulirSalidaMatias, fichasUltimoTurno, mismasFichas, aclararZonaFuera, introDelModelo, filtrarPorPresupuesto, presupuestoUsdPulir };
 }
