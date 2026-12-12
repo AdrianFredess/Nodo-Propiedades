@@ -50,7 +50,9 @@ try {
     npFichasPrevBloque =
       '\\n- FICHAS QUE LE MANDASTE EN TU ÚLTIMO MENSAJE (en este orden; "la primera / segunda / tercera / última" sigue esta numeración; los códigos son internos, no se los digas al cliente):\\n' +
       _prev.slice(0, 6).map((id, i) => '  ' + (i + 1) + ') ' + id + ' → ' + _datos(id)).join('\\n') +
-      (_n ? '\\n- EL CLIENTE PREGUNTA POR LA NÚMERO ' + _n + ' (' + _prev[_n - 1] + '). Respondé sobre esa con los datos de arriba. Si lo que pregunta no figura, decí que lo confirmás.' : '');
+      (_n
+        ? '\\n- EL CLIENTE PREGUNTA POR LA NÚMERO ' + _n + ' (' + _prev[_n - 1] + '). Respondé sobre esa con los datos de arriba. Esto manda sobre "DETALLE DE UNA PROPIEDAD": si pregunta algo puntual (cochera, metros, expensas, precio, dormitorios), contestá eso primero en una frase natural ("Sí, esa tiene cochera"), sumá como mucho un dato útil y cerrá con una pregunta corta. Sin listas tipo "Ubicación: / Detalle: / Precio:". Si lo que pregunta no figura en los datos, decí que lo confirmás con el dueño.'
+        : '');
   }
 } catch (eFp) {
   npFichasPrevBloque = '';
@@ -72,7 +74,14 @@ function patch(wf) {
   const by = Object.fromEntries(wf.nodes.map((n) => [n.name, n]));
 
   const cp = by['Construir Prompt'];
-  if (cp && !cp.parameters.jsCode.includes(MARCA_ORD)) {
+  const regionOrd = /\/\* mvp-36: fichas ya mandadas, numeradas \*\/[\s\S]*?(?=const systemPrompt =)/;
+  if (cp && cp.parameters.jsCode.includes(MARCA_ORD)) {
+    const cur = cp.parameters.jsCode.match(regionOrd);
+    if (cur && cur[0] !== BLOQUE_ORD) {
+      cp.parameters.jsCode = cp.parameters.jsCode.replace(regionOrd, () => BLOQUE_ORD);
+      cambios.push('Construir Prompt: fichas numeradas (actualizado)');
+    }
+  } else if (cp) {
     let c = cp.parameters.jsCode;
     unaVez(c, ANCLA_PROMPT, 'Construir Prompt');
     unaVez(c, ANCLA_SEG, 'Construir Prompt');
