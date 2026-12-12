@@ -13,6 +13,7 @@ try {
 } catch (e) {
   expected = '';
 }
+// Sin token configurado no se abre: los webhooks quedan públicos por ngrok.
 let authOk = false;
 if (expected && got) {
   const a = Buffer.from(expected);

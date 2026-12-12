@@ -14,10 +14,14 @@ const MAX_TEXTOS = 8;
 export function crearRafagas({ ttlMs = TTL_MS, ahora = () => Date.now() } = {}) {
   /** @type {Map<string, { ultimo: number, textos: { id: number, texto: string }[], ts: number }>} */
   const porChat = new Map();
+  /** Ids ya respondidos (anti-doble webhook Evolution / carrera n8n). */
+  /** @type {Map<number, number>} */
+  const respondidos = new Map();
 
   function limpiar() {
     const t = ahora();
     for (const [chat, e] of porChat) if (t - e.ts > ttlMs) porChat.delete(chat);
+    for (const [id, ts] of respondidos) if (t - ts > ttlMs) respondidos.delete(id);
   }
 
   return {
@@ -28,6 +32,7 @@ export function crearRafagas({ ttlMs = TTL_MS, ahora = () => Date.now() } = {}) 
       const id = Number(updateId || 0);
       const txt = String(texto || '').trim();
       if (!chat || !id || !txt) return { registrado: false };
+      if (respondidos.has(id)) return { registrado: false, ya_respondido: true };
       const e = porChat.get(chat) || { ultimo: 0, textos: [], ts: 0 };
       if (!e.textos.some((x) => x.id === id)) e.textos.push({ id, texto: txt });
       e.textos = e.textos.slice(-MAX_TEXTOS);
@@ -44,10 +49,17 @@ export function crearRafagas({ ttlMs = TTL_MS, ahora = () => Date.now() } = {}) 
       limpiar();
       const chat = String(chatId || '').trim();
       const id = Number(updateId || 0);
+      // Mismo update dos veces (Evolution duplica upsert): no volver a contestar.
+      if (id && respondidos.has(id)) return { ultimo: false, texto: '', razon: 'ya_respondido' };
       const e = porChat.get(chat);
-      if (!e || !e.textos.some((x) => x.id === id)) return { ultimo: true, texto: '' };
+      // Bridge reiniciado / sin registro: falla abierta UNA vez, y marca respondido.
+      if (!e || !e.textos.some((x) => x.id === id)) {
+        if (id) respondidos.set(id, ahora());
+        return { ultimo: true, texto: '', razon: 'desconocido' };
+      }
       if (e.ultimo !== id) return { ultimo: false, texto: '' };
       porChat.delete(chat);
+      for (const t of e.textos) respondidos.set(t.id, ahora());
       const textos = e.textos.sort((a, b) => a.id - b.id).map((x) => x.texto);
       return { ultimo: true, texto: textos.join('\n'), juntados: textos.length };
     },

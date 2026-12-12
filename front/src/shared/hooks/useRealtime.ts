@@ -117,10 +117,28 @@ export function useRealtime({
       }, retryMs);
     }
 
+    function onVisible() {
+      if (document.visibilityState !== 'visible') return;
+      if (ws && ws.readyState === WebSocket.OPEN) return;
+      retryMs = 1500;
+      if (retryTimer) window.clearTimeout(retryTimer);
+      connect();
+    }
+
+    function onOnline() {
+      retryMs = 1500;
+      if (retryTimer) window.clearTimeout(retryTimer);
+      connect();
+    }
+
     connect();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
 
     return () => {
       stopped = true;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
       if (retryTimer) window.clearTimeout(retryTimer);
       cleanupSocket();
     };

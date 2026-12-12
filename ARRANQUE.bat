@@ -34,7 +34,20 @@ echo [3/5] WebSocket bridge :3099
 curl.exe -s -o NUL -w "%%{http_code}" http://127.0.0.1:3099/health | findstr /r "200" >nul
 if errorlevel 1 (
   start "ws-bridge-nodo" cmd /c "cd /d D:\Dev\Nodo-Propiedades\ws-bridge && pnpm --ignore-workspace start"
-  timeout /t 2 /nobreak >nul
+  set /a _ws=0
+  :wait_ws
+  set /a _ws+=1
+  curl.exe -s -o NUL -w "%%{http_code}" http://127.0.0.1:3099/health | findstr /r "200" >nul
+  if not errorlevel 1 goto ws_ok
+  if %_ws% GEQ 20 (
+    echo AVISO: ws-bridge no respondio a tiempo — el panel va a decir Sin conexion en vivo
+    goto ws_done
+  )
+  timeout /t 1 /nobreak >nul
+  goto wait_ws
+  :ws_ok
+  echo ws-bridge OK
+  :ws_done
 ) else (
   echo ws-bridge ya estaba corriendo
 )
@@ -45,7 +58,7 @@ if errorlevel 1 echo AVISO: no se pudo re-set webhook TG (revisar red/token)
 
 echo [5/6] Front panel
 cd front
-start "front-nodo" cmd /c "pnpm --ignore-workspace exec vite --port 5173 --strictPort"
+start "front-nodo" cmd /c "pnpm --ignore-workspace exec vite --host 127.0.0.1 --port 5173 --strictPort"
 cd ..
 
 echo [6/6] ngrok catalogo (opcional)

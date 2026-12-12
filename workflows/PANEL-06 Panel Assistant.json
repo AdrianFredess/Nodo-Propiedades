@@ -15,7 +15,9 @@
         "httpMethod": "POST",
         "path": "panel-assistant",
         "responseMode": "responseNode",
-        "options": { "allowedOrigins": "http://localhost:5173" }
+        "options": {
+          "allowedOrigins": "http://localhost:5173"
+        }
       }
     },
     {
@@ -114,7 +116,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "const crypto = require('crypto');\n\nconst item = $input.first().json || {};\nconst headers = item.headers || {};\nconst norm = {};\nfor (const [k, v] of Object.entries(headers)) norm[String(k).toLowerCase()] = v;\nconst authHeader = String(norm.authorization || '');\nconst bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';\nconst got = String(norm['x-panel-token'] || bearer || '').trim();\nlet expected = '';\ntry {\n  expected = String(($env && $env.PANEL_API_TOKEN) || '').trim();\n} catch (e) {\n  expected = '';\n}\nlet authOk = false;\nif (expected && got) {\n  const a = Buffer.from(expected);\n  const b = Buffer.from(got);\n  authOk = a.length === b.length && crypto.timingSafeEqual(a, b);\n}\nreturn [{ json: { ...item, _authOk: authOk } }];\n"
+        "jsCode": "const crypto = require('crypto');\r\n\r\nconst item = $input.first().json || {};\r\nconst headers = item.headers || {};\r\nconst norm = {};\r\nfor (const [k, v] of Object.entries(headers)) norm[String(k).toLowerCase()] = v;\r\nconst authHeader = String(norm.authorization || '');\r\nconst bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';\r\nconst got = String(norm['x-panel-token'] || bearer || '').trim();\r\nlet expected = '';\r\ntry {\r\n  expected = String(($env && $env.PANEL_API_TOKEN) || '').trim();\r\n} catch (e) {\r\n  expected = '';\r\n}\r\n// Sin token configurado no se abre: los webhooks quedan públicos por ngrok.\r\nlet authOk = false;\r\nif (expected && got) {\r\n  const a = Buffer.from(expected);\r\n  const b = Buffer.from(got);\r\n  authOk = a.length === b.length && crypto.timingSafeEqual(a, b);\r\n}\r\nreturn [{ json: { ...item, _authOk: authOk } }];\r\n"
       }
     },
     {

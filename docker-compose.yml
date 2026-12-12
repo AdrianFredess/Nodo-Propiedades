@@ -36,6 +36,9 @@ services:
       # App Secret de Meta. Lo usa Validar Firma Meta. No va en los JSON.
       - META_APP_SECRET=${META_APP_SECRET:-}
       - OWNER_TELEGRAM_CHAT_ID=${OWNER_TELEGRAM_CHAT_ID:-}
+      # Bridge realtime del host (panel WebSocket). Los bots emiten acá.
+      - WS_BRIDGE_HTTP=${WS_BRIDGE_HTTP:-http://host.docker.internal:3099}
+      - WS_BRIDGE_TOKEN=${WS_BRIDGE_TOKEN:-}
       # WhatsApp por Evolution API (pnpm wa:conectar escribe estos valores en .env)
       - EVOLUTION_API_URL=${EVOLUTION_API_URL:-http://host.docker.internal:8080}
       - EVOLUTION_API_KEY=${EVOLUTION_API_KEY:-}

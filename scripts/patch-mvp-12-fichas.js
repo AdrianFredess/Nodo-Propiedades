@@ -123,10 +123,19 @@ function patch(wf, isProd) {
   }
   if (!isProd) return ch;
 
+  // splitInBatches: [0]=cada burbuja → Wait/texto · [1]=terminó → fichas (una sola vez).
+  // No invertir: si las fichas van en [0], con 2 burbujas salen duplicadas.
   const loop = wf.connections['Loop Partes Respuesta'];
-  if (loop?.main?.[0]?.some((e) => e.node === 'Wait Parte Respuesta')) {
-    loop.main = [[{ node: 'Preparar Fotos Propiedad', type: 'main', index: 0 }], [{ node: 'Wait Parte Respuesta', type: 'main', index: 0 }]];
-    ch.push('Loop Partes Respuesta: salidas en su lugar');
+  if (loop?.main) {
+    const o0 = (loop.main[0] || []).map((e) => e.node);
+    const o1 = (loop.main[1] || []).map((e) => e.node);
+    if (!o0.includes('Wait Parte Respuesta') || !o1.includes('Preparar Fotos Propiedad')) {
+      loop.main = [
+        [{ node: 'Wait Parte Respuesta', type: 'main', index: 0 }],
+        [{ node: 'Preparar Fotos Propiedad', type: 'main', index: 0 }],
+      ];
+      ch.push('Loop Partes Respuesta: texto por burbuja, fichas al final');
+    }
   }
   const pf = by['Preparar Fotos Propiedad'];
   if (pf && pf.parameters.jsCode.includes('const fotos = m.fotos.slice(0, 4);')) {

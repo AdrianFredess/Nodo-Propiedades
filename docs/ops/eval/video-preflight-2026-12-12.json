@@ -1,0 +1,95 @@
+{
+  "at": "2026-12-12T12:17:30.675Z",
+  "rows": [
+    {
+      "name": "n8n",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "ws-bridge",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "front",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "ngrok",
+      "pass": true,
+      "detail": "https://deranged-defile-comrade.ngrok-free.dev"
+    },
+    {
+      "name": "PANEL-01",
+      "pass": true,
+      "detail": "leads=0 props=34"
+    },
+    {
+      "name": "stock MZA-031",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "stock MZA-032",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "stock MZA-033",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "stock MZA-034",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "bot-config",
+      "pass": true,
+      "detail": "Matías"
+    },
+    {
+      "name": "bot-config derivar contraoferta",
+      "pass": false,
+      "detail": "Derivar la conversación al asesor si el cliente pide seña, visita o hay dificult"
+    },
+    {
+      "name": "ws emit",
+      "pass": true,
+      "detail": "sent=0"
+    },
+    {
+      "name": "Bot Telegram Inmobiliaria un solo envío",
+      "pass": true,
+      "detail": "OK"
+    },
+    {
+      "name": "Bot Prueba Panel un solo envío",
+      "pass": true,
+      "detail": "OK"
+    },
+    {
+      "name": "OWNER_TELEGRAM_CHAT_ID",
+      "pass": true,
+      "detail": "seteado"
+    },
+    {
+      "name": "DEMO_CHAT_IDS",
+      "pass": true,
+      "detail": "seteado"
+    },
+    {
+      "name": "Telegram webhook",
+      "pass": false,
+      "detail": "{\"url\":\"\",\"err\":null}"
+    },
+    {
+      "name": "clasificador regla contraoferta",
+      "pass": true,
+      "detail": "derivación C"
+    }
+  ]
+}

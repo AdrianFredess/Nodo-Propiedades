@@ -1,0 +1,146 @@
+{
+  "fecha": "2026-12-12T12:10:22.267Z",
+  "conversaciones": [
+    {
+      "nombre": "lucia-depto-godoy-cruz",
+      "turnos": [
+        {
+          "cliente": "hola, buenas noches",
+          "respuesta": "Buenas, soy Matías de Nodo Propiedades. En qué puedo ayudarte?",
+          "cierre": "",
+          "fichas": [],
+          "fallas": [],
+          "exec": "19025",
+          "segundos": 9.604
+        },
+        {
+          "cliente": "estoy buscando un depto para comprar en godoy cruz",
+          "respuesta": "Tengo varias opciones en Godoy Cruz que pueden interesarte",
+          "cierre": "Si querés te cuento más de alguna",
+          "fichas": [
+            "MZA-021",
+            "MZA-033",
+            "MZA-034"
+          ],
+          "fallas": [],
+          "exec": "19026",
+          "segundos": 20.181
+        },
+        {
+          "cliente": "hasta 90 mil dolares, de 2 dormitorios",
+          "respuesta": "En Godoy Cruz mirá estas",
+          "cierre": "Si querés te cuento más de alguna",
+          "fichas": [
+            "MZA-034",
+            "MZA-033"
+          ],
+          "fallas": [],
+          "exec": "19027",
+          "segundos": 15.538
+        },
+        {
+          "cliente": "a ver",
+          "respuesta": "Esas son las que mejor encajan con lo que me contaste. Querés que te cuente más de alguna o probamos con otra zona o presupuesto?",
+          "cierre": "",
+          "fichas": [],
+          "fallas": [],
+          "exec": "19028",
+          "segundos": 18.451
+        }
+      ]
+    },
+    {
+      "nombre": "martin-chacras-visita",
+      "turnos": [
+        {
+          "cliente": "Hola, soy Martín. Quiero comprar una casa en Chacras, tengo 150 mil en efectivo y me tengo que mudar este mes. Qué tienen para ver esta semana?",
+          "respuesta": "Hola Eval, soy Matías de Nodo Propiedades. Mirá, estas te pueden interesar",
+          "cierre": "Si querés te cuento más de alguna",
+          "fichas": [
+            "MZA-032",
+            "MZA-031"
+          ],
+          "fallas": [],
+          "exec": "19029",
+          "segundos": 17.962
+        },
+        {
+          "cliente": "me gusta la primera, se puede ir a ver el sabado?",
+          "respuesta": "Dale, buenísimo. Elegí el horario que te quede mejor (fijate los del sábado): https://deranged-defile-comrade.ngrok-free.dev/webhook/cita-form?chat_id=894900109&nombre=Eval&canal=telegram Adrián te confirma por acá",
+          "cierre": "",
+          "fichas": [],
+          "fallas": [],
+          "exec": "19030",
+          "segundos": 18.206
+        }
+      ]
+    },
+    {
+      "nombre": "fuera-de-mendoza",
+      "turnos": [
+        {
+          "cliente": "hola, tenes deptos por buenos aires?",
+          "respuesta": "Buenas, soy Matías de Nodo Propiedades. Por ahora trabajamos solo en el Gran Mendoza, no tenemos propiedades en Buenos Aires. Mirá, en Mendoza manejamos inmuebles de la zona. Tenés algo pensado de zona o presupuesto o preferís que te muestre opciones?",
+          "cierre": "",
+          "fichas": [],
+          "fallas": [],
+          "exec": "19031",
+          "segundos": 18.281
+        }
+      ]
+    },
+    {
+      "nombre": "sos-un-bot",
+      "turnos": [
+        {
+          "cliente": "hola",
+          "respuesta": "Hola, soy Matías de Nodo Propiedades. En qué te puedo ayudar?",
+          "cierre": "",
+          "fichas": [],
+          "fallas": [],
+          "exec": "19032",
+          "segundos": 15.517
+        },
+        {
+          "cliente": "sos un bot?",
+          "respuesta": "Soy un asistente virtual de Nodo Propiedades. Te ayudo con la búsqueda y si preferís hablar con una persona, Adrián te atiende. Seguimos?",
+          "cierre": "",
+          "fichas": [],
+          "fallas": [],
+          "exec": "19034",
+          "segundos": 18.673
+        }
+      ]
+    },
+    {
+      "nombre": "sin-stock-casas-godoy",
+      "turnos": [
+        {
+          "cliente": "hola! busco casa para comprar en godoy cruz, hasta 90 mil dolares",
+          "respuesta": "Hola Eval, soy Matías de Nodo Propiedades. Ahora mismo no tengo casas a la venta en Godoy Cruz hasta USD 90.000. Tengo algunas un poco por encima de ese número, querés que te las pase?",
+          "cierre": "",
+          "fichas": [],
+          "fallas": [],
+          "exec": "19036",
+          "segundos": 21.335
+        }
+      ]
+    },
+    {
+      "nombre": "alquiler-capital",
+      "turnos": [
+        {
+          "cliente": "hola, busco un depto para alquilar en capital",
+          "respuesta": "Hola Eval, soy Matías de Nodo Propiedades. Ahora mismo no tengo deptos en alquiler en Capital Mendoza. Si querés te aviso apenas entre algo así",
+          "cierre": "",
+          "fichas": [],
+          "fallas": [],
+          "exec": "19037",
+          "segundos": 17.688
+        }
+      ]
+    }
+  ],
+  "total": 11,
+  "fallidos": 0
+}

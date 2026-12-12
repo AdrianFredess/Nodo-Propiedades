@@ -33,12 +33,19 @@ import { paginaAprobacion } from './auth-pagina.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BOT_CONFIG_PATH = path.resolve(__dirname, '..', '..', 'data', 'bot-config.json');
 
-const PORT = Number(process.env.WS_BRIDGE_PORT || 3099);
-const HOST = process.env.WS_BRIDGE_HOST || '0.0.0.0';
-const TOKEN = String(process.env.WS_BRIDGE_TOKEN || '').trim();
-const PANEL_TOKEN = String(process.env.PANEL_API_TOKEN || process.env.WS_BRIDGE_TOKEN || '').trim();
-const EMIT_WINDOW_MS = Number(process.env.WS_EMIT_RATE_WINDOW_MS || 60_000);
-const EMIT_MAX_PER_WINDOW = Number(process.env.WS_EMIT_RATE_MAX || 60);
+/** Lee .env de la raíz del repo (ARRANQUE no exporta vars al hijo). */
+const fileEnv = leerEnv();
+function env(key, fallback = '') {
+  const v = process.env[key] ?? fileEnv[key];
+  return v === undefined || v === null ? fallback : String(v);
+}
+
+const PORT = Number(env('WS_BRIDGE_PORT', '3099'));
+const HOST = env('WS_BRIDGE_HOST', '0.0.0.0') || '0.0.0.0';
+const TOKEN = env('WS_BRIDGE_TOKEN', '').trim();
+const PANEL_TOKEN = env('PANEL_API_TOKEN', '') || TOKEN;
+const EMIT_WINDOW_MS = Number(env('WS_EMIT_RATE_WINDOW_MS', '60000'));
+const EMIT_MAX_PER_WINDOW = Number(env('WS_EMIT_RATE_MAX', '60'));
 
 const TONO_OK = new Set(['profesional_cercano', 'formal', 'distendido']);
 const GUIA_TIPOS = new Set(['estilo', 'preguntar_antes', 'derivar']);

@@ -36,7 +36,11 @@ test('audio o foto (sin texto) no tapa al mensaje de texto', () => {
 
 test('si el bridge no sabe nada (se reinició), responde igual', () => {
   const r = crearRafagas();
-  assert.deepStrictEqual(r.resolver('10', 9), { ultimo: true, texto: '' });
+  assert.deepStrictEqual(r.resolver('10', 9), {
+    ultimo: true,
+    texto: '',
+    razon: 'desconocido',
+  });
 });
 
 test('lo viejo se olvida', () => {
@@ -44,7 +48,11 @@ test('lo viejo se olvida', () => {
   const r = crearRafagas({ ttlMs: 1000, ahora: () => t });
   r.registrar('10', 1, 'hola');
   t = 5000;
-  assert.deepStrictEqual(r.resolver('10', 1), { ultimo: true, texto: '' });
+  assert.deepStrictEqual(r.resolver('10', 1), {
+    ultimo: true,
+    texto: '',
+    razon: 'desconocido',
+  });
 });
 
 test('el mismo update dos veces no se duplica', () => {
@@ -52,4 +60,29 @@ test('el mismo update dos veces no se duplica', () => {
   r.registrar('10', 1, 'hola');
   r.registrar('10', 1, 'hola');
   assert.strictEqual(r.resolver('10', 1).texto, 'hola');
+});
+
+test('resolver dos veces el mismo update: la segunda no contesta', () => {
+  const r = crearRafagas();
+  r.registrar('10', 7, 'hola busco depto');
+  assert.deepStrictEqual(r.resolver('10', 7), {
+    ultimo: true,
+    texto: 'hola busco depto',
+    juntados: 1,
+  });
+  assert.deepStrictEqual(r.resolver('10', 7), {
+    ultimo: false,
+    texto: '',
+    razon: 'ya_respondido',
+  });
+});
+
+test('registrar después de responder el mismo id no reabre la ráfaga', () => {
+  const r = crearRafagas();
+  r.registrar('10', 8, 'hola');
+  r.resolver('10', 8);
+  assert.deepStrictEqual(r.registrar('10', 8, 'hola'), {
+    registrado: false,
+    ya_respondido: true,
+  });
 });

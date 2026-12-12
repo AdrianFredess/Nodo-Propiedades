@@ -645,13 +645,17 @@
       "onError": "continueRegularOutput",
       "parameters": {
         "method": "POST",
-        "url": "http://127.0.0.1:5678/webhook/panel-realtime-emit",
+        "url": "={{ ($env.WS_BRIDGE_HTTP || \"http://host.docker.internal:3099\") + \"/emit\" }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "X-Panel-Token",
-              "value": "={{ $env.PANEL_API_TOKEN }}"
+              "name": "X-Bridge-Token",
+              "value": "={{ $env.WS_BRIDGE_TOKEN || $env.PANEL_API_TOKEN || \"\" }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
@@ -680,13 +684,17 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://127.0.0.1:5678/webhook/panel-realtime-emit",
+        "url": "={{ ($env.WS_BRIDGE_HTTP || \"http://host.docker.internal:3099\") + \"/emit\" }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "X-Panel-Token",
-              "value": "={{ $env.PANEL_API_TOKEN }}"
+              "name": "X-Bridge-Token",
+              "value": "={{ $env.WS_BRIDGE_TOKEN || $env.PANEL_API_TOKEN || \"\" }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
@@ -1361,10 +1369,23 @@
       "onError": "continueRegularOutput",
       "parameters": {
         "method": "POST",
-        "url": "http://127.0.0.1:3099/emit",
+        "url": "={{ ($env.WS_BRIDGE_HTTP || \"http://host.docker.internal:3099\") + \"/emit\" }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ type: 'advisor.action', payload: { chatId: String($json.chat_id || ''), leadId: 'telegram:' + String($json.chat_id || ''), nombre: String($json.nombre || $json.nombre_usuario || 'Cliente'), source: 'telegram', kind: $json.rate_limit ? ($json.reenvio_tipo === 'link' ? 'link' : ($json.reenvio_tipo === 'fichas' || String($json.propiedades_mostrar || '[]') !== '[]' ? 'fichas' : 'rate_limit')) : ($json.solicitud_visita || String($json.bot_paused || '') === 'si' ? (String($json.cita_link || '') ? 'link' : 'handoff') : 'handoff'), propIds: (function(){ try { return JSON.parse($json.reenvio_ids || $json.propiedades_mostrar || '[]'); } catch(e) { return []; } })(), link: String($json.reenvio_link || $json.cita_link || ''), rateLimit: Boolean($json.rate_limit), botPaused: String($json.bot_paused || '') === 'si', handoff: String($json.handoff || '') === 'si', needsAdvisor: true, detail: String($json.aviso_vendedor_texto || $json.notif_resumen || ($json.rate_limit ? 'Sin tokens — reenviá ficha/link al cliente' : 'Bot pausado — tomá el chat')), derivacionCategoria: String($json.derivacion_categoria || ''), derivacionMotivo: String($json.derivacion_motivo || '') } }) }}"
+        "jsonBody": "={{ JSON.stringify({ type: 'advisor.action', payload: { chatId: String($json.chat_id || ''), leadId: 'telegram:' + String($json.chat_id || ''), nombre: String($json.nombre || $json.nombre_usuario || 'Cliente'), source: 'telegram', kind: $json.rate_limit ? ($json.reenvio_tipo === 'link' ? 'link' : ($json.reenvio_tipo === 'fichas' || String($json.propiedades_mostrar || '[]') !== '[]' ? 'fichas' : 'rate_limit')) : ($json.solicitud_visita || String($json.bot_paused || '') === 'si' ? (String($json.cita_link || '') ? 'link' : 'handoff') : 'handoff'), propIds: (function(){ try { return JSON.parse($json.reenvio_ids || $json.propiedades_mostrar || '[]'); } catch(e) { return []; } })(), link: String($json.reenvio_link || $json.cita_link || ''), rateLimit: Boolean($json.rate_limit), botPaused: String($json.bot_paused || '') === 'si', handoff: String($json.handoff || '') === 'si', needsAdvisor: true, detail: String($json.aviso_vendedor_texto || $json.notif_resumen || ($json.rate_limit ? 'Sin tokens — reenviá ficha/link al cliente' : 'Bot pausado — tomá el chat')), derivacionCategoria: String($json.derivacion_categoria || ''), derivacionMotivo: String($json.derivacion_motivo || '') } }) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Bridge-Token",
+              "value": "={{ $env.WS_BRIDGE_TOKEN || $env.PANEL_API_TOKEN || \"\" }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
       }
     },
     {
@@ -1706,7 +1727,7 @@
         480
       ],
       "parameters": {
-        "jsCode": "const item = $input.first().json || {};\nconst updateId = Number(item.update_id || 0);\nconst sd = $getWorkflowStaticData('global');\nif (!Array.isArray(sd.seenUpdateIds)) sd.seenUpdateIds = [];\nif (updateId && sd.seenUpdateIds.indexOf(updateId) >= 0) return [];\nif (updateId) {\n  sd.seenUpdateIds.push(updateId);\n  if (sd.seenUpdateIds.length > 200) sd.seenUpdateIds = sd.seenUpdateIds.slice(-200);\n}\nreturn [{ json: item }];\n"
+        "jsCode": "const item = $input.first().json || {};\nconst updateId = Number(item.update_id || 0);\nconst msgKey = String(item.wa_msg_id || item.update_id || '').trim();\nconst sd = $getWorkflowStaticData('global');\nif (!Array.isArray(sd.seenUpdateIds)) sd.seenUpdateIds = [];\nif (!Array.isArray(sd.seenMsgKeys)) sd.seenMsgKeys = [];\nconst ya =\n  (updateId && sd.seenUpdateIds.indexOf(updateId) >= 0) ||\n  (msgKey && sd.seenMsgKeys.indexOf(msgKey) >= 0);\nif (ya) return [];\nif (updateId) {\n  sd.seenUpdateIds.push(updateId);\n  if (sd.seenUpdateIds.length > 200) sd.seenUpdateIds = sd.seenUpdateIds.slice(-200);\n}\nif (msgKey) {\n  sd.seenMsgKeys.push(msgKey);\n  if (sd.seenMsgKeys.length > 200) sd.seenMsgKeys = sd.seenMsgKeys.slice(-200);\n}\nreturn [{ json: item }];\n"
       }
     },
     {
@@ -2417,7 +2438,7 @@
         480
       ],
       "parameters": {
-        "jsCode": "const crypto = require('crypto');\r\n\r\nconst item = $input.first().json || {};\r\nconst headers = item.headers || {};\r\nconst norm = {};\r\nfor (const [k, v] of Object.entries(headers)) norm[String(k).toLowerCase()] = v;\r\nconst authHeader = String(norm.authorization || '');\r\nconst bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';\r\nconst got = String(norm['x-panel-token'] || bearer || '').trim();\r\nlet expected = '';\r\ntry {\r\n  expected = String(($env && $env.PANEL_API_TOKEN) || '').trim();\r\n} catch (e) {\r\n  expected = '';\r\n}\r\nlet authOk = false;\r\nif (expected && got) {\r\n  const a = Buffer.from(expected);\r\n  const b = Buffer.from(got);\r\n  authOk = a.length === b.length && crypto.timingSafeEqual(a, b);\r\n}\r\nreturn [{ json: { ...item, _authOk: authOk } }];\r\n"
+        "jsCode": "const crypto = require('crypto');\r\n\r\nconst item = $input.first().json || {};\r\nconst headers = item.headers || {};\r\nconst norm = {};\r\nfor (const [k, v] of Object.entries(headers)) norm[String(k).toLowerCase()] = v;\r\nconst authHeader = String(norm.authorization || '');\r\nconst bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';\r\nconst got = String(norm['x-panel-token'] || bearer || '').trim();\r\nlet expected = '';\r\ntry {\r\n  expected = String(($env && $env.PANEL_API_TOKEN) || '').trim();\r\n} catch (e) {\r\n  expected = '';\r\n}\r\n// Sin token configurado no se abre: los webhooks quedan públicos por ngrok.\r\nlet authOk = false;\r\nif (expected && got) {\r\n  const a = Buffer.from(expected);\r\n  const b = Buffer.from(got);\r\n  authOk = a.length === b.length && crypto.timingSafeEqual(a, b);\r\n}\r\nreturn [{ json: { ...item, _authOk: authOk } }];\r\n"
       }
     },
     {
@@ -3243,11 +3264,6 @@
       "main": [
         [
           {
-            "node": "IF Debe Responder TG",
-            "type": "main",
-            "index": 0
-          },
-          {
             "node": "Actualizar Historial",
             "type": "main",
             "index": 0
@@ -3387,14 +3403,14 @@
       "main": [
         [
           {
-            "node": "Wait Parte Respuesta",
+            "node": "Preparar Fotos Propiedad",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Preparar Fotos Propiedad",
+            "node": "Wait Parte Respuesta",
             "type": "main",
             "index": 0
           }

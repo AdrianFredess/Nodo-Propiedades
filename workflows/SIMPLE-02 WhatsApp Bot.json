@@ -1015,13 +1015,17 @@
       "onError": "continueRegularOutput",
       "parameters": {
         "method": "POST",
-        "url": "http://127.0.0.1:5678/webhook/panel-realtime-emit",
+        "url": "={{ ($env.WS_BRIDGE_HTTP || \"http://host.docker.internal:3099\") + \"/emit\" }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "X-Panel-Token",
-              "value": "={{ $env.PANEL_API_TOKEN }}"
+              "name": "X-Bridge-Token",
+              "value": "={{ $env.WS_BRIDGE_TOKEN || $env.PANEL_API_TOKEN || \"\" }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
@@ -1050,13 +1054,17 @@
       "onError": "continueRegularOutput",
       "parameters": {
         "method": "POST",
-        "url": "http://127.0.0.1:5678/webhook/panel-realtime-emit",
+        "url": "={{ ($env.WS_BRIDGE_HTTP || \"http://host.docker.internal:3099\") + \"/emit\" }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "X-Panel-Token",
-              "value": "={{ $env.PANEL_API_TOKEN }}"
+              "name": "X-Bridge-Token",
+              "value": "={{ $env.WS_BRIDGE_TOKEN || $env.PANEL_API_TOKEN || \"\" }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
             }
           ]
         },

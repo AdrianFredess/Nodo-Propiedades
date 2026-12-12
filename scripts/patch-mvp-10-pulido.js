@@ -229,7 +229,7 @@ async function save(key, wf) {
     }
     // Un solo envío por mensaje: lo manda Parsear Respuesta Base; la pasada del
     // clasificador (Parsear Respuesta) no vuelve a entrar a "IF Debe Responder TG".
-    if (wf.id === '8JoSfkcn3pE1f0av') {
+    {
       const out = wf.connections['Parsear Respuesta']?.main?.[0];
       if (out && out.some((e) => e.node === 'IF Debe Responder TG')) {
         wf.connections['Parsear Respuesta'].main[0] = out.filter((e) => e.node !== 'IF Debe Responder TG');
