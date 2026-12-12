@@ -27,6 +27,7 @@
     "cita:recordar": "node scripts/mvp/cita-recordar.js",
     "panel:usuario": "node scripts/panel-usuario.js",
     "wa:conectar": "node scripts/wa-conectar.js",
+    "wa:simular": "node scripts/mvp/wa-simular.js",
     "mail:configurar": "node scripts/mail-configurar.js"
   },
   "dependencies": {
