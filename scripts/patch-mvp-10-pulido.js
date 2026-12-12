@@ -112,18 +112,13 @@ function patchNode(node) {
   }
 
   if (c.includes('const lastHist = historialJson.length')) {
-    const guardRegion = /\/\* mvp-10: no reenviar las mismas fichas[\s\S]*?const lastHist = historialJson\.length/;
     const guardWanted = GUARD + 'const lastHist = historialJson.length';
     if (!c.includes('/* mvp-10: no reenviar las mismas fichas')) {
       c = c.replace('const lastHist = historialJson.length', () => guardWanted);
       changes.push('no reenviar fichas + pulido');
-    } else {
-      const cur = c.match(guardRegion);
-      if (cur && cur[0] !== guardWanted) {
-        c = c.replace(guardRegion, () => guardWanted);
-        changes.push('no reenviar fichas + pulido (actualizado)');
-      }
     }
+    // Si ya está, no se pisa: patches posteriores (13, 15, 17, 19, 33) agregaron código en esa
+    // misma región y volver a escribir GUARD los borraría. Este patch solo actualiza la librería.
     const oldPush = "{ role: 'assistant', content: textoAsistente, ts: tsHist }";
     if (c.includes(oldPush)) {
       c = c.replace(oldPush, () =>
