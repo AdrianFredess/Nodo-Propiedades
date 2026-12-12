@@ -10,6 +10,7 @@
  * 2. WhatsApp: los mensajes extra (detalle de una propiedad) no salían (venían como texto JSON).
  * 3. Fichas: nunca un link a localhost (la ficha del panel no es pública): WA y Telegram.
  * 4. WhatsApp: "Hola fredes" → "Hola Fredes" (nombre de WhatsApp en mayúscula, sin emojis).
+ * 5. "Hasta 600 mil pesos por mes" ya no es USD 600.000 de compra (salían casas a la venta).
  * El resto del pulido (qué/que, códigos internos, links en su línea) está en matias-pulir.js:
  * correr también patch-mvp-10-pulido.js --deploy.
  *
@@ -64,6 +65,21 @@ const NUEVO_SEG = "'- Propiedad en seguimiento: ' +\n  (refSeg || 'ninguna') +\n
 
 const LOCAL = '/\\/\\/(localhost|127\\.0\\.0\\.1)/';
 
+// "Hasta 600 mil pesos por mes" se leía como USD 600.000 de compra y salían casas a la venta.
+const MARCA_PESOS = '/* mvp-36: presupuesto en pesos o por mes */';
+const ANCLA_PESOS = '// Default venta: presupuesto USD alto sin que el cliente diga alquiler ahora';
+const BLOQUE_PESOS = `${MARCA_PESOS}
+{
+  const _npUsd = /\\b(usd|u\\$s|us\\$|d[oó]lares?|verdes)\\b/i.test(textoUsuario);
+  const _npPesos = /\\b(pesos|ars)\\b|\\$\\s?\\d/i.test(textoUsuario);
+  const _npMes = /\\b(por mes|al mes|mensual(es)?|x mes)\\b|\\/\\s?mes\\b/i.test(textoUsuario);
+  if (!_npUsd && (_npPesos || _npMes)) {
+    presupuestoUsd = null;
+    if (_npMes || operacionDetectada === 'alquiler' || /\\balquil/i.test(textoUsuariosHist)) operacionDetectada = 'alquiler';
+  }
+}
+`;
+
 function unaVez(code, viejo, nombre) {
   const n = code.split(viejo).length - 1;
   if (n !== 1) throw new Error(`${nombre}: esperaba 1 vez "${viejo.slice(0, 40)}…" y hay ${n}`);
@@ -88,6 +104,12 @@ function patch(wf) {
     c = c.replace(ANCLA_PROMPT, () => BLOQUE_ORD + ANCLA_PROMPT).replace(ANCLA_SEG, () => NUEVO_SEG);
     cp.parameters.jsCode = c;
     cambios.push('Construir Prompt: fichas numeradas + "la segunda"');
+  }
+
+  if (cp && !cp.parameters.jsCode.includes(MARCA_PESOS)) {
+    unaVez(cp.parameters.jsCode, ANCLA_PESOS, 'Construir Prompt');
+    cp.parameters.jsCode = cp.parameters.jsCode.replace(ANCLA_PESOS, () => BLOQUE_PESOS + ANCLA_PESOS);
+    cambios.push('Construir Prompt: pesos / por mes = alquiler, no USD');
   }
 
   const pf = by['Preparar Fotos Propiedad'];
@@ -167,4 +189,4 @@ if (require.main === module) {
     process.exit(1);
   });
 }
-module.exports = { patch, BLOQUE_ORD };
+module.exports = { patch, BLOQUE_ORD, BLOQUE_PESOS };

@@ -254,3 +254,9 @@ test('mvp-36: el link de la agenda va en su propia línea', () => {
   );
   assert.strictEqual(P.pulirSalidaMatias('Dale. Elegí acá: https://x.dev/a?b=1', { yaSePresento: true }), 'Dale. Elegí acá:\nhttps://x.dev/a?b=1');
 });
+
+test('mvp-36: códigos sueltos en una frase', () => {
+  assert.strictEqual(P.limpiarParaCliente('Sí, la casa MZA-016 tiene expensas'), 'Sí, la casa tiene expensas');
+  assert.strictEqual(P.limpiarParaCliente('La MZA-016 tiene pileta'), 'La propiedad tiene pileta');
+  assert.strictEqual(P.limpiarParaCliente('El MZA-003 está en Capital'), 'El inmueble está en Capital');
+});

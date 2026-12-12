@@ -185,6 +185,10 @@ function limpiarParaCliente(texto) {
   t = t.replace(/(?:\s*\b(?:ficha|link|ver ficha|enlace))?\s*:?\s*<?https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?[^\s>)]*>?/gi, '');
   t = t.replace(/MZA[\u2010\u2011\u2012\u2013]/g, 'MZA-');
   t = t.replace(/\s*\((?:c[oó]d(?:igo)?\.?\s*)?MZA-\d{3}\)/gi, '');
+  // Código suelto en una frase: "la MZA-016 tiene" → "la propiedad tiene"; "la casa MZA-016" → "la casa".
+  t = t.replace(/\b(la|esa|esta|una)\s+MZA-\d{3}\b/gi, '$1 propiedad');
+  t = t.replace(/\b(el|ese|este|un)\s+MZA-\d{3}\b/gi, '$1 inmueble');
+  t = t.replace(/([A-Za-zÁÉÍÓÚÑáéíóúñ.,])\s+MZA-\d{3}\b/g, '$1');
   // Un link con texto en la misma línea: el link pasa a su propia línea (los párrafos se respetan).
   t = t
     .split('\n')
