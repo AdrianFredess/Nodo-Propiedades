@@ -260,3 +260,9 @@ test('mvp-36: códigos sueltos en una frase', () => {
   assert.strictEqual(P.limpiarParaCliente('La MZA-016 tiene pileta'), 'La propiedad tiene pileta');
   assert.strictEqual(P.limpiarParaCliente('El MZA-003 está en Capital'), 'El inmueble está en Capital');
 });
+
+test('mvp-36: signos que se pierden y frases dobles', () => {
+  assert.strictEqual(P.limpiarParaCliente('Genial Si tenés otra consulta, decime'), 'Genial. Si tenés otra consulta, decime');
+  assert.strictEqual(P.limpiarParaCliente('En este momento ahora mismo no tengo nada'), 'Ahora mismo no tengo nada');
+  assert.strictEqual(P.limpiarParaCliente('Dale, te paso'), 'Dale, te paso');
+});

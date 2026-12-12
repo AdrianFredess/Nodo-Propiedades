@@ -32,7 +32,8 @@ function npOrdinalPedido(texto, total) {
   const n = /^(primer|1)/.test(w) ? 1 : /^(segund|2)/.test(w) ? 2 : /^(tercer|3)/.test(w) ? 3 : /^(cuart|4)/.test(w) ? 4 : /^ultim/.test(w) ? total : 0;
   return n >= 1 && n <= total ? n : 0;
 }
-let npFichasPrevBloque = '';
+let npFichasPrevBloque =
+  '\\n- DATOS QUE NO ESTÁN EN EL STOCK (expensas, impuestos, servicios, antigüedad, orientación, estado, si acepta mascotas): nunca los inventes ni los estimes, ni siquiera "aproximado". Decí que lo confirmás con el dueño y seguí.';
 try {
   const _prev = typeof fichasUltimoTurno === 'function' ? fichasUltimoTurno(historialJson, textoUsuario) : [];
   if (_prev.length) {
@@ -48,7 +49,7 @@ try {
         .slice(0, 320);
     };
     const _n = npOrdinalPedido(textoUsuario, _prev.length);
-    npFichasPrevBloque =
+    npFichasPrevBloque +=
       '\\n- FICHAS QUE LE MANDASTE EN TU ÚLTIMO MENSAJE (en este orden; "la primera / segunda / tercera / última" sigue esta numeración; los códigos son internos, no se los digas al cliente):\\n' +
       _prev.slice(0, 6).map((id, i) => '  ' + (i + 1) + ') ' + id + ' → ' + _datos(id)).join('\\n') +
       (_n
@@ -56,7 +57,7 @@ try {
         : '');
   }
 } catch (eFp) {
-  npFichasPrevBloque = '';
+  /* sin fichas previas: queda solo la regla de datos */
 }
 `;
 const ANCLA_PROMPT = 'const systemPrompt =';

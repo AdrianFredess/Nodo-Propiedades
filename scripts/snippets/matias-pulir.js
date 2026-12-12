@@ -189,6 +189,9 @@ function limpiarParaCliente(texto) {
   t = t.replace(/\b(la|esa|esta|una)\s+MZA-\d{3}\b/gi, '$1 propiedad');
   t = t.replace(/\b(el|ese|este|un)\s+MZA-\d{3}\b/gi, '$1 inmueble');
   t = t.replace(/([A-Za-zÁÉÍÓÚÑáéíóúñ.,])\s+MZA-\d{3}\b/g, '$1');
+  // Interjección que perdió el signo: "Genial Si tenés…" → "Genial. Si tenés…".
+  t = t.replace(/(^|[.!?\n]\s*)(Genial|Dale|Perfecto|Buenísimo|Bárbaro|Joya|Listo|Excelente|Buenas)\s+(?=[A-ZÁÉÍÓÚÑ])/g, '$1$2. ');
+  t = t.replace(/\b(en este momento|ahora) (ahora mismo|en este momento)\b/gi, (m) => (m[0] === m[0].toUpperCase() ? 'Ahora mismo' : 'ahora mismo'));
   // Un link con texto en la misma línea: el link pasa a su propia línea (los párrafos se respetan).
   t = t
     .split('\n')
