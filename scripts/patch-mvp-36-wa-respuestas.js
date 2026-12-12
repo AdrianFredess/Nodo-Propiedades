@@ -59,6 +59,9 @@ try {
 } catch (eFp) {
   /* sin fichas previas: queda solo la regla de datos */
 }
+if (/\\b(gracias|despu[eé]s te (escribo|aviso|hablo)|te (escribo|aviso) despu[eé]s|chau|nos hablamos|lo pienso|lo charlo|lo veo|hablamos)\\b/i.test(textoUsuario) && !/\\?/.test(textoUsuario) && String(textoUsuario).length < 90) {
+  npFichasPrevBloque += '\\n- EL CLIENTE SE ESTÁ DESPIDIENDO O AGRADECE. Respondé una sola línea amable de cierre (ej: "Dale, cuando quieras me escribís por acá."). Sin preguntas, sin fichas, sin repetir datos ni presupuestos.';
+}
 `;
 const ANCLA_PROMPT = 'const systemPrompt =';
 const ANCLA_SEG = "'- Propiedad en seguimiento: ' +\n  (refSeg || 'ninguna') +";
@@ -118,6 +121,19 @@ function patch(wf) {
   if (pf && pf.parameters.jsCode.includes(viejoTg)) {
     pf.parameters.jsCode = pf.parameters.jsCode.replace(viejoTg, () => `  if (link && !${LOCAL}.test(link)) cap += '\\n\\n🔗 <a href="' + link + '">Ver ficha</a>';`);
     cambios.push('Preparar Fotos: sin link a localhost');
+  }
+
+  // Guarda "no reenviar las mismas fichas": si el cliente preguntó algo puntual sobre una ficha,
+  // se queda la respuesta del modelo (sin fichas) en vez de "Las que te pasé entran justo en eso".
+  const CANNED = "  respuestaBot = /\\d|\\bmil\\b|zona|dorm|amb|presupuesto|cochera|pileta|patio|balc/i.test(String(textoUsuario || '')) // mvp-13";
+  const PUNTUAL =
+    "  respuestaBot = (/\\b(la|el)\\s+(primer|segund|tercer|cuart|[uú]ltim)|\\?/i.test(String(textoUsuario || '')) && String(respuestaBot || '').trim().length > 15 && !/^(mir[aá]|te paso|ac[aá] van|estas|con ese presupuesto)/i.test(String(respuestaBot || '').trim())) ? respuestaBot /* mvp-36: pregunta puntual */\n    : /\\d|\\bmil\\b|zona|dorm|amb|presupuesto|cochera|pileta|patio|balc/i.test(String(textoUsuario || '')) // mvp-13";
+  for (const nombre of ['Parsear Respuesta Base', 'Parsear Respuesta']) {
+    const n = by[nombre];
+    if (n && n.parameters.jsCode.includes(CANNED) && !n.parameters.jsCode.includes('/* mvp-36: pregunta puntual */')) {
+      n.parameters.jsCode = n.parameters.jsCode.replace(CANNED, () => PUNTUAL);
+      cambios.push(`${nombre}: pregunta puntual no se pisa`);
+    }
   }
 
   if (wf.id === WA) {
